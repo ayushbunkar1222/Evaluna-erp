@@ -51,10 +51,10 @@ if (!process.env.DATABASE_URL) {
 	throw new Error("DATABASE_URL is missing in environment variables.");
 }
 
-let cleanDbUrl = process.env.DATABASE_URL.replace(/^"|"$/g, "").replace(
-	/sslmode=(require|prefer|verify-ca)/g,
-	"sslmode=verify-full",
-);
+let cleanDbUrl = process.env.DATABASE_URL.replace(/^"|"$/g, "")
+	.replace(/[?&]sslmode=[^&]+/g, (match) => (match.startsWith("?") ? "?" : ""))
+	.replace(/\?$/, "")
+	.replace(/\?&/, "?");
 
 // Automatic Neon Connection Pooler Upgrade:
 // In serverless environments (Vercel), routing through Neon's PgBouncer pooler (-pooler)
@@ -79,9 +79,13 @@ declare global {
 	var _evalunaPgPool: Pool | undefined;
 }
 
-const isServerless = Boolean(
-	process.env.VERCEL || cleanDbUrl.includes(".neon.tech"),
+const isCloudDb = Boolean(
+	cleanDbUrl.includes(".neon.tech") ||
+		cleanDbUrl.includes("supabase.co") ||
+		cleanDbUrl.includes("pooler.supabase.com"),
 );
+
+const isServerless = Boolean(process.env.VERCEL || isCloudDb);
 
 const pool =
 	globalThis._evalunaPgPool ??
@@ -90,6 +94,7 @@ const pool =
 		max: isServerless ? 3 : 20, // Small pool for serverless, 20 for dedicated VPS PostgreSQL
 		idleTimeoutMillis: 30000,
 		connectionTimeoutMillis: 5000,
+		...(isCloudDb ? { ssl: { rejectUnauthorized: false } } : {}),
 		...({ lookup: customLookup } as any),
 	});
 
