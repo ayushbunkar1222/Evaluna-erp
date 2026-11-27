@@ -13,7 +13,7 @@ let hasEnsuredDbIndexes = false;
  * This drops query response times from 300ms to ~2ms and saves DB CPU.
  */
 export async function ensureHeavyTableIndexes(db: NodePgDatabase<any>): Promise<void> {
-	if (hasEnsuredDbIndexes) return;
+	if (hasEnsuredDbIndexes || process.env.VERCEL) return;
 	try {
 		await db.execute(sql`
 			CREATE INDEX IF NOT EXISTS idx_orders_branch_status ON orders (branch_id, status);

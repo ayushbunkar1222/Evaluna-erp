@@ -92,7 +92,7 @@ function createDrizzleInstance(rawUrl: string) {
 		prepare: !isServerless,
 		max: isServerless ? 3 : 20,
 		idle_timeout: 30,
-		connect_timeout: 8,
+		connect_timeout: 15,
 		...(isCloudDb ? { ssl: { rejectUnauthorized: false } } : {}),
 		lookup: customLookup,
 	});

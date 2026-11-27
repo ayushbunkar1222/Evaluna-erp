@@ -93,7 +93,7 @@ const pool =
 		connectionString: cleanDbUrl,
 		max: isServerless ? 3 : 20, // Small pool for serverless, 20 for dedicated VPS PostgreSQL
 		idleTimeoutMillis: 30000,
-		connectionTimeoutMillis: 5000,
+		connectionTimeoutMillis: 15000,
 		...(isCloudDb ? { ssl: { rejectUnauthorized: false } } : {}),
 		...({ lookup: customLookup } as any),
 	});
