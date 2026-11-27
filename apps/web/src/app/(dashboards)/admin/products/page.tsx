@@ -1,5 +1,6 @@
 "use client";
 
+import { optimizeCloudinaryUrl } from "@/lib/cloudinary-url";
 import { Badge } from "@evaluna/ui/components/badge";
 import { Button } from "@evaluna/ui/components/button";
 import { Card, CardContent } from "@evaluna/ui/components/card";
@@ -649,7 +650,7 @@ export default function AdminProductImageManagementPage() {
 								<div className="relative flex aspect-4/3 w-full items-center justify-center overflow-hidden border-border/60 border-b bg-slate-50 p-3 dark:bg-slate-900">
 									{prod.imageUrl ? (
 										<img
-											src={prod.imageUrl}
+											src={optimizeCloudinaryUrl(prod.imageUrl, 400)}
 											alt={prod.name}
 											className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"
 											onError={(e) => {
@@ -794,7 +795,7 @@ export default function AdminProductImageManagementPage() {
 										<div className="mx-auto flex h-12 w-12 items-center justify-center overflow-hidden rounded-lg border border-border bg-slate-50 dark:bg-slate-900">
 											{prod.imageUrl ? (
 												<img
-													src={prod.imageUrl}
+													src={optimizeCloudinaryUrl(prod.imageUrl, 160)}
 													alt={prod.name}
 													className="h-full w-full object-contain"
 												/>

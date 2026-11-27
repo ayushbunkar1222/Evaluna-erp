@@ -31,6 +31,14 @@ import { ensureSlabPricingTable } from "./slab-pricing";
 
 export { ensureProductImageColumns };
 
+// ── In-memory micro-cache for public product catalog queries (reduces DB hits on Vercel) ──
+const BROWSE_CACHE_TTL_MS = 30 * 1000; // 30 seconds
+const browseProductsCache = new Map<string, { timestamp: number; data: any }>();
+
+export function invalidateBrowseProductsCache() {
+	browseProductsCache.clear();
+}
+
 export type StockStatusTier =
 	| "in_stock"
 	| "few_left"
@@ -549,6 +557,12 @@ export const customerRouter = router({
 				.optional(),
 		)
 		.query(async ({ ctx, input }) => {
+			const cacheKey = `${input?.search || ""}:${input?.category || ""}`;
+			const cached = browseProductsCache.get(cacheKey);
+			if (cached && Date.now() - cached.timestamp < BROWSE_CACHE_TTL_MS) {
+				return cached.data;
+			}
+
 			await ensureProductImageColumns(ctx.db);
 			await autoRecoverMissingProductImages(ctx.db);
 			await ensureSlabPricingTable(ctx.db);
@@ -647,10 +661,12 @@ export const customerRouter = router({
 			}
 
 			const todayDateStr = new Date().toISOString().split("T")[0];
-			let activeDiscounts: any[] = [];
-			try {
-				const { dailyProductDiscounts } = require("@evaluna/db/schema");
-				activeDiscounts = await ctx.db
+			const productIds = rows.map((p) => p.id);
+			const customerBranchId = (ctx as any).customer?.branch_id || 1;
+			const { dailyProductDiscounts } = require("@evaluna/db/schema");
+
+			const [activeDiscounts, activeSlabs, invRows] = await Promise.all([
+				ctx.db
 					.select()
 					.from(dailyProductDiscounts)
 					.where(
@@ -658,34 +674,50 @@ export const customerRouter = router({
 							eq(dailyProductDiscounts.effective_date, todayDateStr),
 							eq(dailyProductDiscounts.is_active, true),
 						),
-					);
-			} catch (e) {
-				console.warn("[browseProducts] Error fetching daily discounts:", e);
-			}
+					)
+					.catch((e) => {
+						console.warn("[browseProducts] Error fetching daily discounts:", e);
+						return [] as any[];
+					}),
+				productIds.length > 0
+					? ctx.db
+							.select()
+							.from(productSlabPricing)
+							.where(
+								and(
+									inArray(productSlabPricing.product_id, productIds),
+									eq(productSlabPricing.is_active, true),
+								),
+							)
+							.orderBy(asc(productSlabPricing.min_quantity))
+							.catch(() => [] as any[])
+					: Promise.resolve([] as any[]),
+				productIds.length > 0
+					? ctx.db
+							.select({
+								productId: branchInventory.product_id,
+								inStock: branchInventory.in_stock,
+								reservedStock: branchInventory.reserved_stock,
+							})
+							.from(branchInventory)
+							.where(
+								and(
+									inArray(branchInventory.product_id, productIds),
+									eq(branchInventory.branch_id, customerBranchId),
+								),
+							)
+							.catch((e) => {
+								console.warn("[browseProducts] Error fetching branch inventory:", e);
+								return [] as { productId: number; inStock: any; reservedStock: any }[];
+							})
+					: Promise.resolve(
+							[] as { productId: number; inStock: any; reservedStock: any }[],
+						),
+			]);
 
 			const discountMap = new Map<number, any>();
 			for (const d of activeDiscounts) {
 				discountMap.set(d.product_id, d);
-			}
-
-			await ensureSlabPricingTable(ctx.db);
-			const productIds = rows.map((p) => p.id);
-			let activeSlabs: any[] = [];
-			if (productIds.length > 0) {
-				try {
-					activeSlabs = await ctx.db
-						.select()
-						.from(productSlabPricing)
-						.where(
-							and(
-								inArray(productSlabPricing.product_id, productIds),
-								eq(productSlabPricing.is_active, true),
-							),
-						)
-						.orderBy(asc(productSlabPricing.min_quantity));
-				} catch (e) {
-					activeSlabs = [];
-				}
 			}
 
 			const slabsMap = new Map<number, any[]>();
@@ -704,36 +736,15 @@ export const customerRouter = router({
 				slabsMap.set(s.product_id, list);
 			}
 
-			// Fetch branch inventory for customer's branch (default to branch 1 if unauthenticated guest)
-			const customerBranchId = (ctx as any).customer?.branch_id || 1;
 			const branchInvMap = new Map<
 				number,
 				{ inStock: number; reservedStock: number }
 			>();
-			if (productIds.length > 0) {
-				try {
-					const invRows = await ctx.db
-						.select({
-							productId: branchInventory.product_id,
-							inStock: branchInventory.in_stock,
-							reservedStock: branchInventory.reserved_stock,
-						})
-						.from(branchInventory)
-						.where(
-							and(
-								inArray(branchInventory.product_id, productIds),
-								eq(branchInventory.branch_id, customerBranchId),
-							),
-						);
-					for (const r of invRows) {
-						branchInvMap.set(r.productId, {
-							inStock: Number(r.inStock ?? 0),
-							reservedStock: Number(r.reservedStock ?? 0),
-						});
-					}
-				} catch (e) {
-					console.warn("[browseProducts] Error fetching branch inventory:", e);
-				}
+			for (const r of invRows) {
+				branchInvMap.set(r.productId, {
+					inStock: Number(r.inStock ?? 0),
+					reservedStock: Number(r.reservedStock ?? 0),
+				});
 			}
 
 			const enriched = rows.map((p) => {
@@ -809,11 +820,18 @@ export const customerRouter = router({
 				};
 			});
 
-			return enriched.sort((a, b) => {
+			const sorted = enriched.sort((a, b) => {
 				if (a.hasActiveOffer && !b.hasActiveOffer) return -1;
 				if (!a.hasActiveOffer && b.hasActiveOffer) return 1;
 				return a.name.localeCompare(b.name);
 			});
+
+			browseProductsCache.set(cacheKey, {
+				timestamp: Date.now(),
+				data: sorted,
+			});
+
+			return sorted;
 		}),
 
 	// ── Persistent Customer Shopping Cart ─────────────────────────────────────

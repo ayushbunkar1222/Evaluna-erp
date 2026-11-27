@@ -1,5 +1,6 @@
 "use client";
 
+import { optimizeCloudinaryUrl } from "@/lib/cloudinary-url";
 import { Badge } from "@evaluna/ui/components/badge";
 import { Button } from "@evaluna/ui/components/button";
 import {
@@ -403,7 +404,7 @@ export function PackVerificationModal({
 												<div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border/60 bg-muted/40">
 													{item.imageUrl ? (
 														<img
-															src={item.imageUrl}
+															src={optimizeCloudinaryUrl(item.imageUrl, 160)}
 															alt={item.productName}
 															className="h-full w-full object-cover"
 															onError={(e) => {

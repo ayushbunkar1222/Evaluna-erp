@@ -9,7 +9,7 @@ import {
 	vanStockPlans,
 } from "@evaluna/db/schema";
 import { and, eq, lt, sql } from "drizzle-orm";
-import { auditDb, isSplitAuditDb } from "@/lib/db";
+import { auditDb, isSplitAuditDb } from "@/lib/audit-db";
 
 // biome-ignore lint/suspicious/noExplicitAny: drizzle db handle
 type DB = any;

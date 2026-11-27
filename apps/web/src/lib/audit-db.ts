@@ -33,7 +33,9 @@ function normalizePgUrl(rawUrl: string): string {
 }
 
 export const isSplitAuditDb = Boolean(
-	RAW_AUDIT_URL &&
+	!process.env.BUN_TEST &&
+		process.env.NODE_ENV !== "test" &&
+		RAW_AUDIT_URL &&
 		normalizePgUrl(RAW_AUDIT_URL) !== normalizePgUrl(DATABASE_URL),
 );
 

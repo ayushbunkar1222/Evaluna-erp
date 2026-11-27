@@ -8,7 +8,7 @@ let hasEnsuredProductColumns = false;
  * remote production databases have not yet run migration scripts.
  */
 export async function ensureProductImageColumns(db: any): Promise<void> {
-	if (hasEnsuredProductColumns) return;
+	if (hasEnsuredProductColumns || process.env.VERCEL) return;
 	try {
 		await db.execute(sql`
 			ALTER TABLE products ADD COLUMN IF NOT EXISTS image_url TEXT;
@@ -59,7 +59,7 @@ let hasAutoRecoveredImages = false;
 
 // Self-healing: Automatically link any products whose image_url is missing but have a product_image attachment
 export async function autoRecoverMissingProductImages(db: any): Promise<void> {
-	if (hasAutoRecoveredImages) return;
+	if (hasAutoRecoveredImages || process.env.VERCEL) return;
 	try {
 		await db.execute(sql`
 			DO $$

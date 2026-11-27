@@ -1,5 +1,6 @@
 "use client";
 
+import { optimizeCloudinaryUrl } from "@/lib/cloudinary-url";
 import { Badge } from "@evaluna/ui/components/badge";
 import { Button } from "@evaluna/ui/components/button";
 import {
@@ -916,8 +917,10 @@ export default function CustomerProductsPage() {
 							(product as any).slabEndDate || (product as any).offerEndDate,
 							locale,
 						);
-						const productImgUrl =
-							(product as any).imageUrl || (product as any).image;
+						const productImgUrl = optimizeCloudinaryUrl(
+							(product as any).imageUrl || (product as any).image,
+							400,
+						);
 
 						return (
 							<Card

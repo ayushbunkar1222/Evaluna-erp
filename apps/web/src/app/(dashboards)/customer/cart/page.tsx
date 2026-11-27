@@ -1,5 +1,6 @@
 "use client";
 
+import { optimizeCloudinaryUrl } from "@/lib/cloudinary-url";
 import { Badge } from "@evaluna/ui/components/badge";
 import { Button } from "@evaluna/ui/components/button";
 import {
@@ -634,7 +635,7 @@ export default function CustomerCartPage() {
 											<div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 p-1.5 shadow-inner sm:h-24 sm:w-24 dark:border-slate-800 dark:bg-slate-900">
 												{item.imageUrl ? (
 													<img
-														src={item.imageUrl}
+														src={optimizeCloudinaryUrl(item.imageUrl, 400)}
 														alt={item.productName}
 														className="h-full w-full object-contain"
 														loading="lazy"

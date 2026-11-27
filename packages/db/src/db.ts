@@ -4,6 +4,9 @@ import * as authSchema from "./auth-schema";
 import { ensureHeavyTableIndexes } from "./ensure-indexes";
 import * as schema from "./schema";
 
+const dnsCache = new Map<string, { address: string; expiry: number }>();
+const DNS_CACHE_TTL_MS = 5 * 60 * 1000;
+
 function customLookup(host: string, opt: any, cb: any) {
 	if (typeof opt === "function") {
 		cb = opt;
@@ -18,6 +21,13 @@ function customLookup(host: string, opt: any, cb: any) {
 		}
 		return cb(null, ip, family);
 	}
+	const cached = dnsCache.get(host);
+	if (cached && cached.expiry > Date.now()) {
+		if (opt && opt.all) {
+			return cb(null, [{ address: cached.address, family: 4 }]);
+		}
+		return cb(null, cached.address, 4);
+	}
 	try {
 		const req = typeof eval !== "undefined" ? eval("require") : null;
 		const dns = req ? req("node:dns") : null;
@@ -29,6 +39,10 @@ function customLookup(host: string, opt: any, cb: any) {
 		if (dns && typeof dns.resolve4 === "function") {
 			return dns.resolve4(host, (rErr: any, addrs: any) => {
 				if (!rErr && addrs && addrs.length > 0) {
+					dnsCache.set(host, {
+						address: addrs[0],
+						expiry: Date.now() + DNS_CACHE_TTL_MS,
+					});
 					if (opt && opt.all) {
 						return cb(
 							null,
@@ -86,6 +100,8 @@ const isCloudDb = Boolean(
 );
 
 const isServerless = Boolean(process.env.VERCEL || isCloudDb);
+const shouldUseCustomLookup =
+	!process.env.VERCEL && process.env.NODE_ENV !== "production";
 
 const pool =
 	globalThis._evalunaPgPool ??
@@ -95,7 +111,7 @@ const pool =
 		idleTimeoutMillis: 30000,
 		connectionTimeoutMillis: 15000,
 		...(isCloudDb ? { ssl: { rejectUnauthorized: false } } : {}),
-		...({ lookup: customLookup } as any),
+		...(shouldUseCustomLookup ? ({ lookup: customLookup } as any) : {}),
 	});
 
 // Preserve connection pool across warm serverless Lambdas and dev restarts

@@ -180,6 +180,33 @@ const nextConfig = {
 	async headers() {
 		return [
 			{
+				// Cache public storefront page shells on Vercel Edge CDN (5 min TTL)
+				source: "/",
+				headers: [
+					{
+						key: "Cache-Control",
+						value: "public, max-age=60, s-maxage=300, stale-while-revalidate=86400",
+					},
+					{
+						key: "Vercel-CDN-Cache-Control",
+						value: "public, s-maxage=300, stale-while-revalidate=86400",
+					},
+				],
+			},
+			{
+				source: "/products",
+				headers: [
+					{
+						key: "Cache-Control",
+						value: "public, max-age=60, s-maxage=300, stale-while-revalidate=86400",
+					},
+					{
+						key: "Vercel-CDN-Cache-Control",
+						value: "public, s-maxage=300, stale-while-revalidate=86400",
+					},
+				],
+			},
+			{
 				// Cache product images on Vercel Edge CDN for 1 year (immutable)
 				source: "/api/products/images/:path*",
 				headers: [

@@ -1,5 +1,6 @@
 "use client";
 
+import { optimizeCloudinaryUrl } from "@/lib/cloudinary-url";
 import { Button } from "@evaluna/ui/components/button";
 import {
 	Card,
@@ -286,7 +287,10 @@ export default function CustomerDashboard() {
 										(prod as any).slabEndDate || (prod as any).offerEndDate,
 										locale,
 									);
-									const prodImg = (prod as any).imageUrl || (prod as any).image;
+									const prodImg = optimizeCloudinaryUrl(
+										(prod as any).imageUrl || (prod as any).image,
+										400,
+									);
 									return (
 										<div
 											key={prod.id}

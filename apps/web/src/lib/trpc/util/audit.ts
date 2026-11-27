@@ -1,7 +1,7 @@
 import { auditLogs, notifications, staff, user } from "@evaluna/db/schema";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
-import { auditDb, ensureAuditDbSchema, isSplitAuditDb } from "@/lib/db";
+import { auditDb, ensureAuditDbSchema, isSplitAuditDb } from "@/lib/audit-db";
 
 /**
  * Shared helpers for the Auditor role: staff resolution, immutable audit

@@ -48,7 +48,7 @@ import {
 	decompressAuditRow,
 	scheduleBackgroundAuditCompression,
 } from "@/lib/audit-compression";
-import { auditDb, ensureAuditDbSchema, isSplitAuditDb } from "@/lib/db";
+import { auditDb, ensureAuditDbSchema, isSplitAuditDb } from "@/lib/audit-db";
 import { roleProcedure, router } from "../init";
 
 // ── Access tiers ─────────────────────────────────────────────────────────────

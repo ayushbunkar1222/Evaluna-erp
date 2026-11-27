@@ -12,7 +12,7 @@ import { protectedProcedure, publicProcedure, router } from "../init";
 let hasEnsuredTable = false;
 
 export async function ensureSlabPricingTable(db: any) {
-	if (hasEnsuredTable) return;
+	if (hasEnsuredTable || process.env.VERCEL) return;
 	try {
 		await db.execute(sql`
 			CREATE TABLE IF NOT EXISTS product_slab_pricing (

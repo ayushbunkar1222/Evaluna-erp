@@ -18,7 +18,7 @@ import {
 	decompressAuditRow,
 	scheduleBackgroundAuditCompression,
 } from "@/lib/audit-compression";
-import { auditDb, ensureAuditDbSchema, isSplitAuditDb } from "@/lib/db";
+import { auditDb, ensureAuditDbSchema, isSplitAuditDb } from "@/lib/audit-db";
 import { router } from "../init";
 import { permProcedure } from "../util/auditor-procedures";
 

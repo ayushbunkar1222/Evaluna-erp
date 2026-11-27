@@ -35,7 +35,10 @@ function normalizePgUrl(rawUrl: string): string {
 	return cleanUrl;
 }
 
-// DNS lookup fallback helper to bypass ISP/router DNS blocking (e.g. JioFiber query refused)
+const dnsCache = new Map<string, { address: string; expiry: number }>();
+const DNS_CACHE_TTL_MS = 5 * 60 * 1000;
+
+// DNS lookup fallback helper to bypass ISP/router DNS blocking (e.g. JioFiber query refused) in local dev
 function customLookup(host: string, opt: any, cb: any) {
 	if (typeof opt === "function") {
 		cb = opt;
@@ -50,6 +53,13 @@ function customLookup(host: string, opt: any, cb: any) {
 		}
 		return cb(null, ip, family);
 	}
+	const cached = dnsCache.get(host);
+	if (cached && cached.expiry > Date.now()) {
+		if (opt && opt.all) {
+			return cb(null, [{ address: cached.address, family: 4 }]);
+		}
+		return cb(null, cached.address, 4);
+	}
 	try {
 		const req = typeof eval !== "undefined" ? eval("require") : null;
 		const dns = req ? req("node:dns") : null;
@@ -61,6 +71,10 @@ function customLookup(host: string, opt: any, cb: any) {
 		if (dns && typeof dns.resolve4 === "function") {
 			return dns.resolve4(host, (rErr: any, addrs: any) => {
 				if (!rErr && addrs && addrs.length > 0) {
+					dnsCache.set(host, {
+						address: addrs[0],
+						expiry: Date.now() + DNS_CACHE_TTL_MS,
+					});
 					if (opt && opt.all) {
 						return cb(
 							null,
@@ -87,14 +101,22 @@ function createDrizzleInstance(rawUrl: string) {
 			cleanUrl.includes("pooler.supabase.com"),
 	);
 	const isServerless = Boolean(process.env.VERCEL || isCloudDb);
+	// PgBouncer transaction poolers (Neon -pooler / Supabase :6543) do not support named prepared statements
+	const isTransactionPooler =
+		cleanUrl.includes("-pooler") ||
+		cleanUrl.includes("pooler.supabase.com") ||
+		/:6543(\/|$|\?)/.test(cleanUrl);
+	// Use OS/VPC native DNS in Vercel/production (<1ms) instead of external 8.8.8.8 lookup
+	const shouldUseCustomLookup =
+		!process.env.VERCEL && process.env.NODE_ENV !== "production";
 
 	const sqlClient = postgres(cleanUrl, {
-		prepare: !isServerless,
+		prepare: !isTransactionPooler,
 		max: isServerless ? 3 : 20,
 		idle_timeout: 30,
 		connect_timeout: 15,
 		...(isCloudDb ? { ssl: { rejectUnauthorized: false } } : {}),
-		lookup: customLookup,
+		...(shouldUseCustomLookup ? { lookup: customLookup } : {}),
 	});
 
 	return {
