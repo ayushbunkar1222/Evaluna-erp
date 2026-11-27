@@ -48,9 +48,16 @@ export async function GET(
 			return NextResponse.json({ error: "Image not found" }, { status: 404 });
 		}
 
-		// If stored on external CDN (Cloudinary / S3 / R2), redirect cleanly
+		// If stored on external CDN (Cloudinary / S3 / R2), redirect cleanly with permanent cache
 		if (row.storage_path && /^https?:\/\//i.test(row.storage_path)) {
-			return NextResponse.redirect(row.storage_path, 302);
+			return NextResponse.redirect(row.storage_path, {
+				status: 301,
+				headers: {
+					"Cache-Control": "public, max-age=31536000, immutable",
+					"CDN-Cache-Control": "public, max-age=31536000, immutable",
+					"Vercel-CDN-Cache-Control": "public, max-age=31536000, immutable",
+				},
+			});
 		}
 
 		let data: Buffer | null = null;
