@@ -14,7 +14,8 @@ import {
 	decompressRowFields,
 	scheduleBackgroundAuditCompression,
 } from "@/lib/audit-compression";
-import { auditDb, db, ensureAuditDbSchema } from "@/lib/db";
+import { auditDb, ensureAuditDbSchema } from "@/lib/audit-db";
+import { db } from "@/lib/db";
 import { collectSystemMetrics } from "@/lib/monitor-logger";
 import { protectedProcedure, router } from "../init";
 

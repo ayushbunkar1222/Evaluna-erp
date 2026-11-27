@@ -12,7 +12,8 @@ import {
 	systemMetrics,
 } from "@evaluna/db/schema";
 import { and, avg, count, eq, gte } from "drizzle-orm";
-import { auditDb, db, ensureAuditDbSchema } from "@/lib/db";
+import { auditDb, ensureAuditDbSchema } from "@/lib/audit-db";
+import { db } from "@/lib/db";
 
 export type LogSeverity = "info" | "warning" | "error" | "critical";
 export type LogCategory =

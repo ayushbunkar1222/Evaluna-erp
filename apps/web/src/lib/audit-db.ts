@@ -1,4 +1,3 @@
-import { db } from "@/lib/db";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "./db/schema";
@@ -58,8 +57,37 @@ if (isSplitAuditDb && RAW_AUDIT_URL && !globalThis._evalunaAuditDb) {
 	globalThis._evalunaAuditDb = drizzle(sqlClient, { schema });
 }
 
-export const auditDb =
-	isSplitAuditDb && globalThis._evalunaAuditDb ? globalThis._evalunaAuditDb : db;
+function getPrimaryDbInstance() {
+	if ((globalThis as any)._evalunaWebDb) {
+		return (globalThis as any)._evalunaWebDb;
+	}
+	try {
+		const req = typeof eval !== "undefined" ? eval("require") : null;
+		if (req) {
+			const dbMod = req("@/lib/db");
+			return dbMod.db;
+		}
+	} catch {}
+	return (globalThis as any)._evalunaWebDb;
+}
+
+export const auditDb: ReturnType<typeof drizzle<typeof schema>> = new Proxy(
+	{} as any,
+	{
+		get(_target, prop) {
+			const active =
+				isSplitAuditDb && globalThis._evalunaAuditDb
+					? globalThis._evalunaAuditDb
+					: getPrimaryDbInstance();
+			if (!active) return undefined;
+			const val = (active as any)[prop];
+			if (typeof val === "function") {
+				return val.bind(active);
+			}
+			return val;
+		},
+	},
+);
 
 /**
  * Ensures audit_logs and event_logs tables exist on the secondary auditDb

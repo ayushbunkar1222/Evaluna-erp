@@ -11,7 +11,7 @@ let tableEnsured = false;
  * Idempotently ensure the daily_product_pricing table and index exist.
  */
 export async function ensureDailyPricingTable(db: any): Promise<void> {
-	if (tableEnsured) return;
+	if (tableEnsured || process.env.VERCEL || process.env.NODE_ENV === "production") return;
 	tableEnsured = true;
 	try {
 		await db.execute(sql`

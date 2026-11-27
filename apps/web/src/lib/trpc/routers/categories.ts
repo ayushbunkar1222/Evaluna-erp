@@ -10,6 +10,15 @@ import { unstable_cache, revalidateTag } from "next/cache";
  * Cached for 1 hour (3600s) on Vercel Edge / Node RAM.
  * Drops database CPU burn to 0 for repetitive catalog navigations.
  */
+let ramCategoriesCache: { data: any[]; expiry: number } | null = null;
+
+export function invalidateCategoriesCache() {
+	ramCategoriesCache = null;
+	try {
+		revalidateTag("categories");
+	} catch {}
+}
+
 export const getCachedCategories = unstable_cache(
 	async () => {
 		const categories = await db
@@ -29,6 +38,31 @@ export const getCachedCategories = unstable_cache(
 	{ revalidate: 3600, tags: ["categories"] },
 );
 
+async function safeGetCategories(database: any) {
+	if (ramCategoriesCache && ramCategoriesCache.expiry > Date.now()) {
+		return ramCategoriesCache.data;
+	}
+	try {
+		const cached = await getCachedCategories();
+		ramCategoriesCache = { data: cached, expiry: Date.now() + 60000 };
+		return cached;
+	} catch {
+		const categories = await database
+			.select()
+			.from(productCategories)
+			.orderBy(productCategories.name);
+		const mapped = categories.map((c: any) => ({
+			id: c.id,
+			name: c.name,
+			description: c.description ?? "",
+			item_count: 0,
+			status: "active",
+		}));
+		ramCategoriesCache = { data: mapped, expiry: Date.now() + 60000 };
+		return mapped;
+	}
+}
+
 export const categoriesRouter = router({
 	list: publicProcedure
 		.input(
@@ -45,7 +79,7 @@ export const categoriesRouter = router({
 
 			// Fast-path: serve default catalog query from RAM cache in 1ms with 0 DB CPU
 			if (!search && limit === undefined && offset === undefined) {
-				const cached = await getCachedCategories();
+				const cached = await safeGetCategories(ctx.db);
 				return {
 					categories: cached,
 					total: cached.length,
@@ -167,9 +201,7 @@ export const categoriesRouter = router({
 				})
 				.returning();
 
-			try {
-				revalidateTag("categories");
-			} catch {}
+			invalidateCategoriesCache();
 
 			return category;
 		}),
@@ -194,9 +226,7 @@ export const categoriesRouter = router({
 				.where(eq(productCategories.id, id))
 				.returning();
 
-			try {
-				revalidateTag("categories");
-			} catch {}
+			invalidateCategoriesCache();
 
 			return category;
 		}),
@@ -209,9 +239,7 @@ export const categoriesRouter = router({
 				.delete(productCategories)
 				.where(eq(productCategories.id, input.id));
 
-			try {
-				revalidateTag("categories");
-			} catch {}
+			invalidateCategoriesCache();
 
 			return { success: true };
 		}),
