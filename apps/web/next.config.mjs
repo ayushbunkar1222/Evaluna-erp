@@ -121,6 +121,62 @@ const nextConfig = {
 	typescript: {
 		ignoreBuildErrors: true,
 	},
+	async rewrites() {
+		const staffUrl = process.env.STAFF_APP_URL?.replace(/\/$/, "");
+		if (!staffUrl) return [];
+
+		return [
+			// Forward all staff dashboard sections to Vercel 2 (Staff App)
+			{
+				source: "/admin/:path*",
+				destination: `${staffUrl}/admin/:path*`,
+			},
+			{
+				source: "/warehouse/:path*",
+				destination: `${staffUrl}/warehouse/:path*`,
+			},
+			{
+				source: "/picker/:path*",
+				destination: `${staffUrl}/picker/:path*`,
+			},
+			{
+				source: "/packer/:path*",
+				destination: `${staffUrl}/packer/:path*`,
+			},
+			{
+				source: "/loader/:path*",
+				destination: `${staffUrl}/loader/:path*`,
+			},
+			{
+				source: "/delivery/:path*",
+				destination: `${staffUrl}/delivery/:path*`,
+			},
+			{
+				source: "/finance/:path*",
+				destination: `${staffUrl}/finance/:path*`,
+			},
+			{
+				source: "/hr/:path*",
+				destination: `${staffUrl}/hr/:path*`,
+			},
+			{
+				source: "/payroll/:path*",
+				destination: `${staffUrl}/payroll/:path*`,
+			},
+			{
+				source: "/auditor/:path*",
+				destination: `${staffUrl}/auditor/:path*`,
+			},
+			{
+				source: "/manager/:path*",
+				destination: `${staffUrl}/manager/:path*`,
+			},
+			{
+				source: "/superadmin/:path*",
+				destination: `${staffUrl}/superadmin/:path*`,
+			},
+		];
+	},
 	async headers() {
 		return [
 			{
