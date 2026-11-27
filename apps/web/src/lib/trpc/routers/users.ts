@@ -566,13 +566,24 @@ export const usersRouter = router({
 				}
 			}
 
+			const resolvedImage =
+				input.image !== undefined
+					? await (
+							await import("@/lib/storage/object-storage")
+						).ensureStoredMediaUrl(input.image, {
+							folder: "avatars",
+							preset: "avatar",
+							fileNamePrefix: `avatar_${userId}`,
+						})
+					: undefined;
+
 			// Update user table (name, email, image)
 			await ctx.db
 				.update(user)
 				.set({
 					name: input.name,
 					...(input.email ? { email: input.email } : {}),
-					...(input.image !== undefined ? { image: input.image } : {}),
+					...(resolvedImage !== undefined ? { image: resolvedImage } : {}),
 					updatedAt: new Date(),
 				})
 				.where(eq(user.id, userId));

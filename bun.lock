@@ -8,6 +8,7 @@
         "@evaluna/env": "workspace:*",
         "@tanstack/zod-form-adapter": "^0.42.1",
         "@types/qrcode": "^1.5.6",
+        "cloudinary": "^2.11.0",
         "dotenv": "^17.2.2",
         "drizzle-orm": "^0.45.2",
         "nodemailer": "^10.1.1",
@@ -66,6 +67,7 @@
         "@trpc/server": "catalog:",
         "@trpc/tanstack-react-query": "^11.18.0",
         "@types/jsbarcode": "^3.11.4",
+        "@types/qrcode": "^1.5.5",
         "better-auth": "catalog:",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
@@ -86,6 +88,7 @@
         "next-intl": "^4.13.2",
         "next-themes": "^0.4.6",
         "postgres": "^3.4.5",
+        "qrcode": "^1.5.4",
         "react": "catalog:",
         "react-barcode": "^1.6.1",
         "react-dom": "catalog:",
@@ -1222,6 +1225,8 @@
     "cliui": ["cliui@6.0.0", "", { "dependencies": { "string-width": "^4.2.0", "strip-ansi": "^6.0.0", "wrap-ansi": "^6.2.0" } }, "sha512-t6wbgtoCXvAzst7QgXxJYqPt0usEfbgQdftEPbLL/cvv6HPE5VgvqCuAIDR0NgU52ds6rFwqrgakNLrHEjCbrQ=="],
 
     "clone": ["clone@2.1.2", "", {}, "sha512-3Pe/CF1Nn94hyhIYpjtiLhdCoEoz0DqQ+988E9gmeEdQZlojxnOb74wctFyuwWQHzqyf9X7C7MG8juUpqBJT8w=="],
+
+    "cloudinary": ["cloudinary@2.11.0", "", { "dependencies": { "lodash": "^4.17.23" } }, "sha512-o2pAkDDqrzPFE/mn9GCfFjBIGQmPs++Ts6rtkFl4vY528DNHiMovKWjH16HBjeGa9iwI7eAad24aWN2emT0aww=="],
 
     "clsx": ["clsx@2.1.1", "", {}, "sha512-eYm0QWBtUrBWZWG0d386OGAw16Z995PiOVo2B7bjWSbHedGl5e0ZWaq65kOGgUSNesEIDkB9ISbTg/JK9dhCZA=="],
 

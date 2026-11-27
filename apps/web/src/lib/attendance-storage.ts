@@ -4,6 +4,7 @@ import { mkdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { attachments } from "@evaluna/db/schema";
 import { eq, lt } from "drizzle-orm";
+import { isExternalDriver, storeMedia } from "@/lib/storage/object-storage";
 
 /**
  * Attendance image storage — mirrors the hardened Finance upload pattern:
@@ -80,21 +81,47 @@ export async function storeAttendanceImage(
 	const relDir = path.join(branchSeg, params.entityType);
 	const relPath = path.join(relDir, storedName).split(path.sep).join("/");
 
-	// Best-effort local file write (works on localhost/VPS; gracefully ignored on read-only serverless/Vercel)
-	let diskWritten = false;
+	// Priority 1: External Object Storage (Cloudinary / S3 / R2)
+	let storagePath = relPath;
+	let fileSize = params.buffer.length;
+	let externalStored = false;
 	try {
-		const absDir = path.join(attendanceUploadRoot(), relDir);
-		await mkdir(absDir, { recursive: true });
-		await writeFile(path.join(absDir, storedName), params.buffer);
-		diskWritten = true;
-	} catch (diskErr) {
-		console.warn("[attendance-storage] Ephemeral/read-only disk write skipped (using DB persistence):", diskErr);
+		const mediaRes = await storeMedia({
+			folder: `attendance/${branchSeg}`,
+			fileName: storedName,
+			buffer: params.buffer,
+			mimeType: params.mime,
+			localRoot: path.join(attendanceUploadRoot(), relDir),
+			preset: "avatar",
+		});
+		if (isExternalDriver(mediaRes.driver)) {
+			storagePath = mediaRes.publicUrl;
+			fileSize = mediaRes.size;
+			externalStored = true;
+		}
+	} catch (extErr) {
+		console.warn("[attendance-storage] External storage failed, trying local fallback:", extErr);
+	}
+
+	// Priority 2: Best-effort local file write (when external storage is not configured)
+	let diskWritten = externalStored;
+	if (!externalStored) {
+		try {
+			const absDir = path.join(attendanceUploadRoot(), relDir);
+			await mkdir(absDir, { recursive: true });
+			await writeFile(path.join(absDir, storedName), params.buffer);
+			diskWritten = true;
+		} catch (diskErr) {
+			console.warn("[attendance-storage] Ephemeral/read-only disk write skipped (using DB persistence):", diskErr);
+		}
 	}
 
 	// Avoid PostgreSQL Base64 Bloat:
-	// Only store base64 in DB if on serverless (Vercel) or disk write failed
+	// Only store base64 in DB if external storage wasn't used AND (serverless or disk write failed)
 	const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
-	const b64Data = isServerless || !diskWritten ? params.buffer.toString("base64") : null;
+	const b64Data = !externalStored && (isServerless || !diskWritten)
+		? params.buffer.toString("base64")
+		: null;
 
 	const [row] = await db
 		.insert(attachments)
@@ -105,13 +132,13 @@ export async function storeAttendanceImage(
 			file_name: params.originalName.slice(0, 255),
 			stored_name: storedName,
 			mime_type: params.mime,
-			file_size: params.buffer.length,
-			storage_path: relPath,
+			file_size: fileSize,
+			storage_path: storagePath,
 			file_data: b64Data,
 			uploaded_by: params.uploadedBy,
 		})
 		.returning();
-	return { id: row.id, storagePath: relPath };
+	return { id: row.id, storagePath };
 }
 
 /**

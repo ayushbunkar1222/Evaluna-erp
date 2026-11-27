@@ -528,6 +528,13 @@ export const pickerRouter = router({
 						missingQty || Math.max(0, shortfall - finalDamaged);
 
 					try {
+						const { ensureStoredMediaUrl } = await import("@/lib/storage/object-storage");
+						const resolvedPhotoUrl = await ensureStoredMediaUrl(input.photo_url, {
+							folder: "picker",
+							preset: "product",
+							fileNamePrefix: `picker_ex_${input.item_id}`,
+						});
+
 						const [existingEx] = await tx
 							.select()
 							.from(pickingExceptions)
@@ -543,7 +550,7 @@ export const pickerRouter = router({
 									quantity_missing: finalMissing,
 									reason: input.reason!,
 									remarks: input.remarks || null,
-									photo_url: input.photo_url || null,
+									photo_url: resolvedPhotoUrl || null,
 									reported_by: staffId || existingEx.reported_by,
 									status: "PENDING_REVIEW",
 									updated_at: new Date(),
@@ -567,7 +574,7 @@ export const pickerRouter = router({
 									quantity_missing: finalMissing,
 									reason: input.reason!,
 									remarks: input.remarks || null,
-									photo_url: input.photo_url || null,
+									photo_url: resolvedPhotoUrl || null,
 									reported_by: staffId || 1,
 									status: "PENDING_REVIEW",
 								})

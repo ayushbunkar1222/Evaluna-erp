@@ -693,12 +693,15 @@ export const managerRouter = router({
 						id: attachments.id,
 						file_data: attachments.file_data,
 						mime_type: attachments.mime_type,
+						storage_path: attachments.storage_path,
 					})
 					.from(attachments)
 					.where(inArray(attachments.id, Array.from(attachmentIds)));
 
 				for (const rec of attachmentRecords) {
-					if (rec.file_data) {
+					if (rec.storage_path && /^https?:\/\//i.test(rec.storage_path)) {
+						attachmentDataMap.set(rec.id, rec.storage_path);
+					} else if (rec.file_data) {
 						const mime = rec.mime_type || "image/jpeg";
 						attachmentDataMap.set(
 							rec.id,

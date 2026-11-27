@@ -195,3 +195,67 @@ export async function compressImageToDataUrl(
 		reader.readAsDataURL(compressed);
 	});
 }
+
+export interface UploadMediaOptions {
+	folder:
+		| "avatars"
+		| "products"
+		| "customers"
+		| "employees"
+		| "id_proofs"
+		| "delivery"
+		| "picker"
+		| "finance"
+		| "attendance"
+		| "videos"
+		| "media";
+	preset?: "avatar" | "product" | "document" | "video" | "default";
+	entityType?: string;
+	entityId?: number;
+}
+
+/**
+ * Compresses image client-side (if applicable) and uploads to `/api/media/upload`
+ * (Cloudinary / configured object storage). Falls back to compact data URL only
+ * if upload fails (e.g. offline mode).
+ */
+export async function uploadMediaFile(
+	file: File,
+	options: UploadMediaOptions,
+): Promise<string> {
+	let fileToUpload = file;
+	if (file.type.startsWith("image/") && file.type !== "image/svg+xml") {
+		const isAvatar = options.preset === "avatar";
+		fileToUpload = await compressProductImageFile(file, {
+			maxWidth: isAvatar ? 512 : 1400,
+			maxHeight: isAvatar ? 512 : 1400,
+			quality: isAvatar ? 0.8 : 0.82,
+			cropSquare: isAvatar,
+		});
+	}
+
+	const formData = new FormData();
+	formData.append("file", fileToUpload);
+	formData.append("folder", options.folder);
+	if (options.preset) formData.append("preset", options.preset);
+	if (options.entityType) formData.append("entity_type", options.entityType);
+	if (options.entityId != null) formData.append("entity_id", String(options.entityId));
+
+	try {
+		const res = await fetch("/api/media/upload", {
+			method: "POST",
+			body: formData,
+		});
+		const data = await res.json();
+		if (res.ok && data?.url) {
+			return data.url as string;
+		}
+	} catch {
+		// Fall through to compact data URL fallback if offline
+	}
+
+	if (options.preset === "avatar") {
+		return compressAvatar(file);
+	}
+	return compressImageToDataUrl(file);
+}

@@ -421,8 +421,17 @@ export const inventoryRouter = router({
 					productUpdates.base_procurement_price = input.costPrice.toFixed(2);
 				}
 				if (input.imageUrl !== undefined) {
-					productUpdates.image_url = input.imageUrl;
-					productUpdates.image_storage_path = input.imageStoragePath ?? null;
+					const { ensureStoredMediaUrl } = await import("@/lib/storage/object-storage");
+					const resolvedImg = await ensureStoredMediaUrl(input.imageUrl, {
+						folder: "products",
+						preset: "product",
+						fileNamePrefix: `prod_${prodId}`,
+					});
+					productUpdates.image_url = resolvedImg;
+					productUpdates.image_storage_path =
+						resolvedImg && resolvedImg.startsWith("http")
+							? resolvedImg
+							: (input.imageStoragePath ?? null);
 					productUpdates.image_updated_at = new Date();
 					productUpdates.image_updated_by =
 						ctx.user?.email || ctx.user?.name || "warehouse_manager";
