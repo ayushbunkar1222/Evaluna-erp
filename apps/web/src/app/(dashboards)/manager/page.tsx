@@ -130,7 +130,7 @@ export default function ManagerDashboard() {
 							<UsersIcon className="h-5 w-5" />
 						</div>
 						<div className="min-w-0 flex-1 overflow-hidden">
-							<p className="truncate font-semibold text-[11px] text-slate-500 uppercase tracking-wider">
+							<p className="truncate font-semibold text-[11px] text-muted-foreground uppercase tracking-wider">
 								{t("totalTeam")}
 							</p>
 							<h3 className="truncate font-bold text-base sm:text-lg text-slate-900 dark:text-slate-100 tracking-tight">
@@ -146,7 +146,7 @@ export default function ManagerDashboard() {
 							<ClockIcon className="h-5 w-5" />
 						</div>
 						<div className="min-w-0 flex-1 overflow-hidden">
-							<p className="truncate font-semibold text-[11px] text-slate-500 uppercase tracking-wider">
+							<p className="truncate font-semibold text-[11px] text-muted-foreground uppercase tracking-wider">
 								{t("presentToday")}
 							</p>
 							<h3 className="truncate font-bold text-base sm:text-lg text-green-600 tracking-tight">
@@ -164,7 +164,7 @@ export default function ManagerDashboard() {
 								<TruckIcon className="h-5 w-5" />
 							</div>
 							<div className="min-w-0 flex-1 overflow-hidden">
-								<p className="truncate font-semibold text-[11px] text-slate-500 uppercase tracking-wider">
+								<p className="truncate font-semibold text-[11px] text-muted-foreground uppercase tracking-wider">
 									Dispatch Queue
 								</p>
 								<h3 className="truncate font-bold text-base sm:text-lg text-blue-600 tracking-tight">
@@ -181,7 +181,7 @@ export default function ManagerDashboard() {
 							<FileCheckIcon className="h-5 w-5" />
 						</div>
 						<div className="min-w-0 flex-1 overflow-hidden">
-							<p className="truncate font-semibold text-[11px] text-slate-500 uppercase tracking-wider">
+							<p className="truncate font-semibold text-[11px] text-muted-foreground uppercase tracking-wider">
 								{t("pendingApprovals")}
 							</p>
 							<h3 className="truncate font-bold text-base sm:text-lg text-amber-600 tracking-tight">
@@ -198,7 +198,7 @@ export default function ManagerDashboard() {
 						</div>
 						<div className="min-w-0 flex-1 overflow-hidden">
 							<p
-								className="truncate font-semibold text-[11px] text-slate-500 uppercase tracking-wider"
+								className="truncate font-semibold text-[11px] text-muted-foreground uppercase tracking-wider"
 								title={t("driverCashColl")}
 							>
 								{t("driverCashColl")}
@@ -219,7 +219,7 @@ export default function ManagerDashboard() {
 							<AlertTriangleIcon className="h-5 w-5" />
 						</div>
 						<div className="min-w-0 flex-1 overflow-hidden">
-							<p className="truncate font-semibold text-[11px] text-slate-500 uppercase tracking-wider">
+							<p className="truncate font-semibold text-[11px] text-muted-foreground uppercase tracking-wider">
 								{t("overdueTasks")}
 							</p>
 							<h3 className="truncate font-bold text-base sm:text-lg text-red-600 tracking-tight">
@@ -291,14 +291,14 @@ export default function ManagerDashboard() {
 										>
 											<div>
 												<div className="flex items-center gap-2">
-													<Badge className="border border-amber-200 bg-amber-50 font-bold text-[10px] text-amber-700 capitalize tracking-wide">
+													<Badge className="border border-amber-200 bg-amber-50 font-bold text-[10px] text-amber-700 capitalize tracking-wide dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400">
 														{app.reference_type}
 													</Badge>
-													<span className="font-bold text-slate-900 text-xs">
+													<span className="font-bold text-foreground text-xs">
 														{t("requestId", { id: app.reference_id })}
 													</span>
 												</div>
-												<p className="mt-1 text-slate-500 text-xs">
+												<p className="mt-1 text-muted-foreground text-xs">
 													{t("requestedByStaff", { id: app.requested_by })}
 												</p>
 											</div>
@@ -359,7 +359,7 @@ export default function ManagerDashboard() {
 							<div className="overflow-x-auto">
 								<table className="w-full text-left text-xs">
 									<thead>
-										<tr className="border-b bg-slate-50/50 text-slate-500">
+										<tr className="border-b bg-muted/40 text-muted-foreground">
 											<th className="p-3 font-semibold">{t("nameCol")}</th>
 											<th className="p-3 font-semibold">
 												{t("systemRoleCol")}
@@ -372,26 +372,26 @@ export default function ManagerDashboard() {
 											</th>
 										</tr>
 									</thead>
-									<tbody className="divide-y">
+									<tbody className="divide-y divide-border">
 										{employees.slice(0, 5).map((emp) => {
 											const wl = workload.find((w) => w.id === emp.id) || {
 												assigned: 0,
 												overdue: 0,
 											};
 											return (
-												<tr key={emp.id} className="hover:bg-slate-50/40">
-													<td className="p-3 font-bold text-slate-900">
+												<tr key={emp.id} className="hover:bg-muted/40 transition-colors">
+													<td className="p-3 font-bold text-foreground">
 														{emp.name}
 													</td>
-													<td className="p-3 font-medium text-slate-500 capitalize">
+													<td className="p-3 font-medium text-muted-foreground capitalize">
 														{emp.role}
 													</td>
 													<td className="p-3">
-														<span className="font-bold text-[11px] text-blue-600">
+														<span className="font-bold text-[11px] text-blue-600 dark:text-blue-400">
 															{t("tasksCount", { count: wl.assigned })}
 														</span>
 														{wl.overdue > 0 && (
-															<span className="ml-2 font-semibold text-[10px] text-red-600">
+															<span className="ml-2 font-semibold text-[10px] text-red-600 dark:text-red-400">
 																{t("overdueTasksCount", { count: wl.overdue })}
 															</span>
 														)}
@@ -433,13 +433,13 @@ export default function ManagerDashboard() {
 										<div key={ex.id} className="flex items-start gap-2.5 p-3">
 											<AlertTriangleIcon className="mt-0.5 h-4 w-4 flex-shrink-0 text-red-500" />
 											<div>
-												<p className="font-bold text-slate-900 text-xs">
+												<p className="font-bold text-foreground text-xs">
 													{ex.title}
 												</p>
-												<p className="mt-0.5 text-[10px] text-slate-500">
+												<p className="mt-0.5 text-[10px] text-muted-foreground">
 													{ex.description}
 												</p>
-												<Badge className="mt-1 border border-red-200 bg-red-50 font-semibold text-[9px] text-red-700 uppercase">
+												<Badge className="mt-1 border border-red-200 bg-red-50 font-semibold text-[9px] text-red-700 uppercase dark:border-red-800 dark:bg-red-950/40 dark:text-red-400">
 													{ex.severity}
 												</Badge>
 											</div>
@@ -469,24 +469,24 @@ export default function ManagerDashboard() {
 							{activity.slice(0, 5).map((act) => (
 								<div
 									key={act.id}
-									className="border-slate-200 border-l-2 pb-1 pl-3"
+									className="border-border border-l-2 pb-1 pl-3"
 								>
-									<span className="block font-bold text-[10px] text-blue-600">
+									<span className="block font-bold text-[10px] text-blue-600 dark:text-blue-400">
 										{act.action}
 									</span>
-									<span className="mt-0.5 block text-slate-600 text-xs">
+									<span className="mt-0.5 block text-foreground text-xs">
 										{t("entityId", {
 											type: act.entity_type,
 											id: act.entity_id,
 										})}
 									</span>
-									<span className="mt-0.5 block text-[9px] text-slate-400">
+									<span className="mt-0.5 block text-[9px] text-muted-foreground">
 										{new Date(act.created_at || "").toLocaleString()}
 									</span>
 								</div>
 							))}
 							{activity.length === 0 && (
-								<div className="py-8 text-center text-slate-400 text-xs">
+								<div className="py-8 text-center text-muted-foreground text-xs">
 									{t("noTeamActivityLogged")}
 								</div>
 							)}

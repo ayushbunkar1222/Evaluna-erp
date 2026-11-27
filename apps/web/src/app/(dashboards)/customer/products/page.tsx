@@ -47,6 +47,7 @@ import {
 	TagIcon,
 	Trash2Icon,
 	TruckIcon,
+	XIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
@@ -855,21 +856,30 @@ export default function CustomerProductsPage() {
 			{/* Sticky Search & Filter Bar */}
 			<div
 				ref={searchBarRef}
-				className="sticky top-14 z-30 w-full py-2 bg-background/95 backdrop-blur-md transition-all shadow-xs"
+				className="sticky top-14 z-30 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 py-2.5 bg-background/85 backdrop-blur-xl border-b border-border/60 transition-all duration-200 shadow-sm"
 			>
-				<Card className="border-border/60 bg-card/95 shadow-sm backdrop-blur-sm">
-					<CardContent className="flex flex-col gap-2.5 p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-4">
+				<Card className="border-border/70 bg-card/90 shadow-xs backdrop-blur-md">
+					<CardContent className="flex flex-col gap-2.5 p-2.5 sm:flex-row sm:items-center sm:gap-3 sm:p-3">
 						<div className="relative flex-1 min-w-0">
 							<SearchIcon className="absolute top-2.5 left-3 h-4 w-4 text-muted-foreground" />
 							<Input
 								placeholder={t.searchPlaceholder}
 								value={search}
 								onChange={(e) => setSearch(e.target.value)}
-								className="pl-9 text-xs sm:text-sm bg-background/80"
+								className="pl-9 pr-8 text-xs sm:text-sm bg-muted/40 focus-visible:bg-background transition-colors"
 							/>
+							{search && (
+								<button
+									type="button"
+									onClick={() => setSearch("")}
+									className="absolute top-2.5 right-3 text-muted-foreground hover:text-foreground transition-colors"
+								>
+									<XIcon className="h-4 w-4" />
+								</button>
+							)}
 						</div>
 						<Select value={category} onValueChange={handleCategoryChange}>
-							<SelectTrigger className="w-full text-xs sm:w-[200px] sm:text-sm bg-background/80">
+							<SelectTrigger className="w-full text-xs sm:w-[200px] sm:text-sm bg-muted/40 focus:bg-background">
 								<SelectValue placeholder={t.allCategories} />
 							</SelectTrigger>
 							<SelectContent position="popper" side="bottom" sideOffset={6} collisionPadding={12} className="max-h-72 sm:max-h-80">
