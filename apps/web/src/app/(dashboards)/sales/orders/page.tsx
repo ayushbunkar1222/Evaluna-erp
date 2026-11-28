@@ -337,7 +337,14 @@ export default function OrdersPage() {
 			accessorFn: (row) =>
 				row.created_at ? new Date(row.created_at).getTime() : 0,
 			render: (row) =>
-				row.created_at ? new Date(row.created_at).toLocaleDateString() : "",
+				row.created_at
+					? new Date(row.created_at).toLocaleDateString("en-IN", {
+							timeZone: "Asia/Kolkata",
+							day: "2-digit",
+							month: "2-digit",
+							year: "numeric",
+						})
+					: "",
 		},
 	];
 
@@ -367,7 +374,14 @@ export default function OrdersPage() {
 			key: "date",
 			header: tc("date"),
 			getValue: (o) =>
-				o.created_at ? new Date(o.created_at).toLocaleDateString() : "",
+				o.created_at
+					? new Date(o.created_at).toLocaleDateString("en-IN", {
+							timeZone: "Asia/Kolkata",
+							day: "2-digit",
+							month: "2-digit",
+							year: "numeric",
+						})
+					: "",
 		},
 	];
 

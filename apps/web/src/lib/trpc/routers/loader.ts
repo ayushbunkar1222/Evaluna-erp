@@ -202,10 +202,7 @@ export const loaderRouter = router({
 
 					let tripOrders: any[] = [];
 					if (customerIds.length > 0) {
-						const tripCreatedAtBuffer = t.createdAt
-							? new Date(new Date(t.createdAt).getTime() + 120_000)
-							: null;
-
+						// Include all trip orders regardless of whether manager transitioned them to out_for_delivery
 						const orderConditions = [
 							inArray(orders.customer_id, customerIds),
 							inArray(orders.status, [
@@ -213,12 +210,11 @@ export const loaderRouter = router({
 								"ready_for_loading",
 								"packed",
 								"loaded",
+								"out_for_delivery",
+								"dispatched",
+								"in_transit",
 							]),
 						];
-
-						if (tripCreatedAtBuffer) {
-							orderConditions.push(lte(orders.created_at, tripCreatedAtBuffer));
-						}
 
 						tripOrders = await db
 							.select({
@@ -232,9 +228,9 @@ export const loaderRouter = router({
 					}
 
 					const totalOrdersCount = tripOrders.length;
-					const loadedOrdersCount = tripOrders.filter((o) => o.status === "loaded").length;
+					const loadedOrdersCount = tripOrders.filter((o) => o.status === "loaded" || o.status === "out_for_delivery" || o.status === "dispatched").length;
 					const readyOrdersCount = tripOrders.filter(
-						(o) => o.status === "packed" || o.status === "ready_for_loading" || o.status === "loaded",
+						(o) => o.status === "packed" || o.status === "ready_for_loading" || o.status === "loaded" || o.status === "out_for_delivery" || o.status === "dispatched",
 					).length;
 
 					const villagesSet = new Set(
@@ -328,10 +324,7 @@ export const loaderRouter = router({
 
 			let tripOrders: any[] = [];
 			if (customerIds.length > 0) {
-				const tripCreatedAtBuffer = trip.createdAt
-					? new Date(new Date(trip.createdAt).getTime() + 120_000)
-					: null;
-
+				// Include active loading & out_for_delivery orders for this trip stops
 				const orderConditions = [
 					inArray(orders.customer_id, customerIds),
 					inArray(orders.status, [
@@ -339,12 +332,11 @@ export const loaderRouter = router({
 						"ready_for_loading",
 						"packed",
 						"loaded",
+						"out_for_delivery",
+						"dispatched",
+						"in_transit",
 					]),
 				];
-
-				if (tripCreatedAtBuffer) {
-					orderConditions.push(lte(orders.created_at, tripCreatedAtBuffer));
-				}
 
 				tripOrders = await db
 					.select({
@@ -412,7 +404,7 @@ export const loaderRouter = router({
 							orderId: o.id,
 							orderCode: `ORD-${o.id}`,
 							status: o.status,
-							isLoaded: o.status === "loaded",
+							isLoaded: o.status === "loaded" || o.status === "out_for_delivery" || o.status === "dispatched",
 							totalAmount: o.totalAmount,
 							packageCount: pkgs.length || 1,
 							itemsCount:
@@ -596,10 +588,6 @@ export const loaderRouter = router({
 
 			let tripOrders: any[] = [];
 			if (customerIds.length > 0) {
-				const tripCreatedAtBuffer = trip.created_at
-					? new Date(new Date(trip.created_at).getTime() + 120_000)
-					: null;
-
 				const orderConditions = [
 					inArray(orders.customer_id, customerIds),
 					inArray(orders.status, [
@@ -607,12 +595,11 @@ export const loaderRouter = router({
 						"ready_for_loading",
 						"packed",
 						"loaded",
+						"out_for_delivery",
+						"dispatched",
+						"in_transit",
 					]),
 				];
-
-				if (tripCreatedAtBuffer) {
-					orderConditions.push(lte(orders.created_at, tripCreatedAtBuffer));
-				}
 
 				tripOrders = await db
 					.select({ id: orders.id, status: orders.status })
@@ -620,7 +607,9 @@ export const loaderRouter = router({
 					.where(and(...orderConditions));
 			}
 
-			const pendingOrders = tripOrders.filter((o) => o.status !== "loaded");
+			const pendingOrders = tripOrders.filter(
+				(o) => o.status !== "loaded" && o.status !== "out_for_delivery" && o.status !== "dispatched",
+			);
 
 			if (pendingOrders.length > 0 && !input.forceWithExceptions) {
 				throw new TRPCError({

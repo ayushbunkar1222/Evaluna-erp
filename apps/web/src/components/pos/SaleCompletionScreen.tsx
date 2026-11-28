@@ -28,7 +28,8 @@ import {
 	X,
 	XCircle,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc/client";
@@ -254,6 +255,10 @@ export function SaleCompletionScreen({
 	onClose,
 	returnUrl,
 }: SaleCompletionScreenProps) {
+	const [mounted, setMounted] = useState(false);
+	useEffect(() => {
+		setMounted(true);
+	}, []);
 	const receiptRef = useRef<HTMLDivElement>(null);
 	const [pageSize, setPageSize] = useState<"80mm" | "A4">("80mm");
 
@@ -1256,13 +1261,13 @@ export function SaleCompletionScreen({
 		});
 	};
 
-	return (
+	const modalContent = (
 		<AnimatePresence>
 			<motion.div
 				initial={{ opacity: 0 }}
 				animate={{ opacity: 1 }}
 				exit={{ opacity: 0 }}
-				className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm sm:p-4"
+				className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-2 backdrop-blur-sm sm:p-4"
 			>
 				{/* Global style overrides for printing */}
 				<style
@@ -2108,4 +2113,10 @@ export function SaleCompletionScreen({
 			</motion.div>
 		</AnimatePresence>
 	);
+
+	if (!mounted) {
+		return null;
+	}
+
+	return createPortal(modalContent, document.body);
 }

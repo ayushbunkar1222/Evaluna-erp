@@ -55,6 +55,7 @@ import {
 } from "@/lib/inventory/inventory-service";
 import { notifyOrderCreated } from "@/lib/notification-service";
 import { protectedProcedure, roleProcedure, router } from "../init";
+import { normalizeDateInput } from "@/lib/utils";
 
 const orderWithCustomerSchema = z.object({
 	id: z.number(),
@@ -723,18 +724,21 @@ export const ordersRouter = router({
 			const conditions = [];
 			if (baseScope) conditions.push(baseScope);
 
-			// Server-side date range / single date filter
+			// Server-side date range / single date filter strictly in Indian Standard Time (IST)
 			const fromDateStr = startDate || dateFrom;
 			const toDateStr = endDate || dateTo;
-			if (fromDateStr) {
-				const fromDate = new Date(fromDateStr);
-				fromDate.setHours(0, 0, 0, 0);
-				conditions.push(gte(orders.created_at, fromDate));
+			const normStart = fromDateStr ? normalizeDateInput(fromDateStr) : null;
+			const normEnd = toDateStr ? normalizeDateInput(toDateStr) : null;
+
+			if (normStart) {
+				conditions.push(
+					sql`(((${orders.created_at} AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Kolkata')::date >= ${normStart}::date)`,
+				);
 			}
-			if (toDateStr) {
-				const toDate = new Date(toDateStr);
-				toDate.setHours(23, 59, 59, 999);
-				conditions.push(lte(orders.created_at, toDate));
+			if (normEnd) {
+				conditions.push(
+					sql`(((${orders.created_at} AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Kolkata')::date <= ${normEnd}::date)`,
+				);
 			}
 
 			// Server-side status filter
