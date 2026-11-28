@@ -516,6 +516,7 @@ export const DASHBOARD_ROUTE_PERMISSIONS: Array<{
 
 	// Operations Management
 	{ path: "/manager", allowedRoles: ["super_admin", "admin", "manager"] },
+	{ path: "/dispatch", allowedRoles: ["super_admin", "admin", "manager"] },
 	{ path: "/executive", allowedRoles: ["super_admin", "admin", "manager"] },
 	{ path: "/route-manager", allowedRoles: ["super_admin", "admin", "manager"] },
 	{

@@ -11,6 +11,8 @@ import {
 	History,
 	IndianRupee,
 	LayoutDashboard,
+	Navigation,
+	Send,
 	Settings,
 	Truck,
 	UserCheck,
@@ -23,6 +25,11 @@ import {
 
 const managerNavItems: NavItem[] = [
 	{ href: "/manager", labelKey: "Dashboard", icon: LayoutDashboard },
+	{
+		href: "/manager/dispatch",
+		labelKey: "Route Assignment & Dispatch",
+		icon: Navigation,
+	},
 	{
 		href: "/manager/van-stock-planning",
 		labelKey: "Van Stock Planning",

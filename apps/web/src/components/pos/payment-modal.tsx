@@ -64,6 +64,8 @@ export function PaymentModal({
 
 	const { data: customerList = [] } = trpc.customers.list.useQuery(undefined, {
 		enabled: open,
+		staleTime: 5 * 60 * 1000,
+		refetchOnWindowFocus: false,
 	});
 
 	const [effectiveCustomerList, setEffectiveCustomerList] = useState<CustomerOption[]>([]);
@@ -96,7 +98,11 @@ export function PaymentModal({
 
 	const { data: routes = [] } = trpc.delivery.listRoutes.useQuery(
 		{},
-		{ enabled: open },
+		{
+			enabled: open,
+			staleTime: 10 * 60 * 1000,
+			refetchOnWindowFocus: false,
+		},
 	);
 
 	const [paymentStatus, setPaymentStatus] = useState<"unpaid" | "paid">("unpaid");
