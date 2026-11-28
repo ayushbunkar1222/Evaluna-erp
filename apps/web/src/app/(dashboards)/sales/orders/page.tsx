@@ -308,6 +308,16 @@ export default function OrdersPage() {
 							cls: "text-blue-700 dark:text-blue-400 font-medium",
 							bg: "bg-blue-500/10 border border-blue-500/20",
 						},
+						partially_paid: {
+							label: "⚠️ Short Payment / Udhaar",
+							cls: "text-amber-700 dark:text-amber-400 font-bold",
+							bg: "bg-amber-500/15 border border-amber-500/30",
+						},
+						paid: {
+							label: "Paid in Full ✓",
+							cls: "text-emerald-700 dark:text-emerald-400 font-semibold",
+							bg: "bg-emerald-500/10 border border-emerald-500/20",
+						},
 						finance_submitted: {
 							label: "Submitted to Finance",
 							cls: "text-purple-700 dark:text-purple-400 font-medium",

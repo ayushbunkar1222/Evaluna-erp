@@ -44,6 +44,14 @@ const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
 		label: "Driver Collected",
 		cls: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300",
 	},
+	partially_paid: {
+		label: "⚠️ Short / Udhaar",
+		cls: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 font-bold border border-amber-300",
+	},
+	paid: {
+		label: "Paid in Full",
+		cls: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300",
+	},
 	finance_submitted: {
 		label: "Submitted to Finance",
 		cls: "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300",

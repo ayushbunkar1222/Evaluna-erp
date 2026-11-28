@@ -535,14 +535,18 @@ export async function notifyTripDispatched(opts: {
 	});
 }
 
-/** Notify Finance that driver collected payment from a customer stop. (driver.submitDeliveryHandover) */
+/** Notify Finance and Salesperson that driver collected payment from a customer stop (including any pending/short amount or advance). (driver.submitDeliveryHandover) */
 export async function notifyDriverCollected(opts: {
 	orderId: number | null;
 	stopId: number;
 	cashAmount: number;
 	onlineAmount: number;
+	invoiceTotal?: number;
+	shortAmount?: number;
+	shortReason?: string;
 	driverName: string;
 	customerName: string;
+	salespersonUid?: string | null;
 	branchId: number;
 	staffId?: number | null;
 }): Promise<void> {
@@ -552,13 +556,24 @@ export async function notifyDriverCollected(opts: {
 	if (opts.onlineAmount > 0) methods.push(`Online ₹${opts.onlineAmount}`);
 	const methodStr = methods.join(" + ") || "₹0";
 
+	const hasShort = (opts.shortAmount ?? 0) > 0.01;
+	const shortMsgEn = hasShort
+		? ` [⚠️ Short/Udhaar: ₹${opts.shortAmount} (${opts.shortReason || "Customer promised later"})]`
+		: "";
+	const shortMsgHi = hasShort
+		? ` [⚠️ बकाया/उधार: ₹${opts.shortAmount} (${opts.shortReason || "बाद में भुगतान का अनुरोध"})]`
+		: "";
+
+	// 1. Notify Finance
 	await dispatchNotification({
 		type: "finance",
-		priority: "high",
-		title: `₹${total} Collected — ${opts.customerName}`,
+		priority: hasShort ? "high" : "normal",
+		title: hasShort
+			? `⚠️ Payment Short ₹${opts.shortAmount} — ${opts.customerName}`
+			: `₹${total} Collected — ${opts.customerName}`,
 		message: bilingual(
-			`Driver ${opts.driverName} collected ${methodStr} from ${opts.customerName}${opts.orderId ? ` (ORD-${opts.orderId})` : ""}. Awaiting reconciliation.`,
-			`ड्राइवर ${opts.driverName} ने ${opts.customerName}${opts.orderId ? ` (ORD-${opts.orderId})` : ""} से ${methodStr} लिया। रिकंसिलिएशन बाकी है।`,
+			`Driver ${opts.driverName} collected ${methodStr} from ${opts.customerName}${opts.orderId ? ` (ORD-${opts.orderId})` : ""}.${shortMsgEn} Awaiting reconciliation.`,
+			`ड्राइवर ${opts.driverName} ने ${opts.customerName}${opts.orderId ? ` (ORD-${opts.orderId})` : ""} से ${methodStr} लिया।${shortMsgHi} रिकंसिलिएशन बाकी है।`,
 		),
 		branchId: opts.branchId,
 		userId: opts.staffId ?? undefined,
@@ -571,11 +586,44 @@ export async function notifyDriverCollected(opts: {
 			cash_amount: opts.cashAmount,
 			online_amount: opts.onlineAmount,
 			total,
+			short_amount: opts.shortAmount ?? 0,
+			short_reason: opts.shortReason ?? null,
 			driver_name: opts.driverName,
 			customer_name: opts.customerName,
 			flow_event: "driver_collected",
 		},
 	});
+
+	// 2. Notify Salesperson (broadcast to sales or specific staff if sales user UID known)
+	try {
+		await dispatchNotification({
+			type: "sales",
+			priority: hasShort ? "high" : "normal",
+			title: hasShort
+				? `⚠️ Delivery Short Payment: ₹${opts.shortAmount} Udhaar — ${opts.customerName}`
+				: `✓ Order Delivered & Collected — ${opts.customerName}`,
+			message: bilingual(
+				`Driver ${opts.driverName} delivered order ${opts.orderId ? `ORD-${opts.orderId}` : ""} to ${opts.customerName}. Collected: ${methodStr}.${shortMsgEn}`,
+				`ड्राइवर ${opts.driverName} ने ${opts.customerName} को ऑर्डर ${opts.orderId ? `ORD-${opts.orderId}` : ""} डिलीवर किया। संग्रह: ${methodStr}।${shortMsgHi}`,
+			),
+			branchId: opts.branchId,
+			referenceType: "orders",
+			referenceId: opts.orderId ?? undefined,
+			channels: ["in_app"],
+			metadata: {
+				order_id: opts.orderId,
+				stop_id: opts.stopId,
+				cash_amount: opts.cashAmount,
+				online_amount: opts.onlineAmount,
+				short_amount: opts.shortAmount ?? 0,
+				short_reason: opts.shortReason ?? null,
+				customer_name: opts.customerName,
+				flow_event: "driver_delivery_completed",
+			},
+		});
+	} catch (sErr) {
+		console.warn("[notifyDriverCollected] Sales notification fallback:", sErr);
+	}
 }
 
 /** Notify Manager that a trip is fully complete. (driver.submitDeliveryHandover — last stop) */

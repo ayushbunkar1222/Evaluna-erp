@@ -1299,37 +1299,27 @@ export default function DriverLiveDeliveryPage() {
 	const handleCashChange = (valStr: string) => {
 		if (valStr === "") {
 			setCashAmount(0);
-			setOnlineAmount(finalTotal);
 			return;
 		}
 		const enteredCash = Number(valStr);
 		if (Number.isNaN(enteredCash) || enteredCash < 0) {
 			setCashAmount(0);
-			setOnlineAmount(finalTotal);
 			return;
 		}
-		const cash = Math.min(finalTotal, enteredCash);
-		const autoOnline = Math.max(0, Math.round((finalTotal - cash) * 100) / 100);
 		setCashAmount(enteredCash);
-		setOnlineAmount(autoOnline);
 	};
 
 	const handleOnlineChange = (valStr: string) => {
 		if (valStr === "") {
 			setOnlineAmount(0);
-			setCashAmount(finalTotal);
 			return;
 		}
 		const enteredOnline = Number(valStr);
 		if (Number.isNaN(enteredOnline) || enteredOnline < 0) {
 			setOnlineAmount(0);
-			setCashAmount(finalTotal);
 			return;
 		}
-		const online = Math.min(finalTotal, enteredOnline);
-		const autoCash = Math.max(0, Math.round((finalTotal - online) * 100) / 100);
 		setOnlineAmount(enteredOnline);
-		setCashAmount(autoCash);
 	};
 
 	// ── Submit handover ────────────────────────────────────────────────────────
@@ -3220,11 +3210,11 @@ export default function DriverLiveDeliveryPage() {
 												<div className="flex flex-wrap gap-1.5">
 													{(remainingBalance > 0
 														? [
+																"उधार (Customer promised payment later)",
 																"Customer did not have sufficient cash",
-																"Customer requested remaining payment later",
-																"Payment dispute",
+																"Customer did not have change (खुले पैसे नहीं थे)",
 																"Customer claims an item was missing",
-																"Customer did not have change",
+																"Payment dispute",
 															]
 														: [
 																"Customer intentionally paid an advance",

@@ -40,6 +40,7 @@ import {
 } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { notifyDriverCollected } from "@/lib/notification-service";
 import { protectedProcedure, router } from "../init";
 
 type NextDeliveryItem = {
@@ -2571,6 +2572,29 @@ export const driverRouter = router({
 							finance_status: "paid",
 						})
 						.where(eq(orders.id, orderIdToUpdate));
+				}
+
+				// Dispatch notification to Finance & Sales Person
+				try {
+					const customerInfo = stopCustomerId
+						? await db.query.customers.findFirst({
+								where: eq(customers.id, stopCustomerId),
+							})
+						: null;
+					void notifyDriverCollected({
+						orderId: orderIdToUpdate,
+						stopId: input.stop_id,
+						cashAmount: input.cashAmount,
+						onlineAmount: input.onlineAmount,
+						invoiceTotal: effectiveInvoiceTotal,
+						shortAmount: diff > 0 ? diff : 0,
+						shortReason: diff > 0 ? input.paymentDifferenceReason : undefined,
+						driverName: ctx.user?.name || "Driver",
+						customerName: customerInfo?.name || "Customer",
+						branchId: (ctx.user as any)?.branchId || 1,
+					});
+				} catch (notifErr) {
+					console.warn("[submitDeliveryHandover] notifyDriverCollected error:", notifErr);
 				}
 
 				// Check if all stops for targetTripId are now completed/delivered and mark trip status as completed
