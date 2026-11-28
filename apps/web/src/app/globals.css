@@ -479,17 +479,23 @@ html.dark input[type="time"]::-webkit-calendar-picker-indicator {
 }
 
 /* Global Smooth Scrolling Architecture */
-/* 1. Hardware-accelerated smooth scrolling for dashboard overflow containers */
+/* 1. Hardware-accelerated ultra-smooth 60/120fps scrolling for dashboard overflow containers */
 .overflow-y-auto,
-.overflow-y-scroll {
+.overflow-y-scroll,
+main {
 	scroll-behavior: smooth;
 	overscroll-behavior-y: auto;
+	-webkit-overflow-scrolling: touch;
+	transform: translateZ(0);
+	backface-visibility: hidden;
 }
 
 .overflow-x-auto,
 .overflow-x-scroll {
 	overscroll-behavior-x: contain;
 	overscroll-behavior-y: auto;
+	-webkit-overflow-scrolling: touch;
+	transform: translateZ(0);
 }
 
 .overflow-auto {

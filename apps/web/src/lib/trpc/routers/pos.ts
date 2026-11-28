@@ -271,6 +271,18 @@ export const posRouter = router({
 					? new Date(`${input.customBillDate}T12:00:00.000Z`)
 					: undefined;
 
+				// Validate customer exists before assigning foreign key
+				let validCustomerId: number | null = null;
+				if (input.customerId && typeof input.customerId === "number") {
+					const existingCustomer = await ctx.db.query.customers.findFirst({
+						where: eq(customers.id, input.customerId),
+						columns: { id: true },
+					});
+					if (existingCustomer) {
+						validCustomerId = existingCustomer.id;
+					}
+				}
+
 				// 1. Create or Update Order (preserving sequential order ID if resuming held bill)
 				let order: any;
 				if (input.existingOrderId) {
@@ -284,7 +296,7 @@ export const posRouter = router({
 					const [updated] = await tx
 						.update(orders)
 						.set({
-							customer_id: input.customerId,
+							customer_id: validCustomerId,
 							total_amount: total.toString(),
 							discount_amount: discount.toString(),
 							discount_reason: input.discountReason,
@@ -305,7 +317,7 @@ export const posRouter = router({
 					const [created] = await tx
 						.insert(orders)
 						.values({
-							customer_id: input.customerId,
+							customer_id: validCustomerId,
 							total_amount: total.toString(),
 							discount_amount: discount.toString(),
 							discount_reason: input.discountReason,
@@ -453,12 +465,24 @@ export const posRouter = router({
 			const effectiveBranchId =
 				ctx.user.branchId || (ctx.user as any)?.branch_id || 1;
 
+			// Validate customer exists before assigning foreign key
+			let validCustomerId: number | null = null;
+			if (input.customerId && typeof input.customerId === "number") {
+				const existingCustomer = await ctx.db.query.customers.findFirst({
+					where: eq(customers.id, input.customerId),
+					columns: { id: true },
+				});
+				if (existingCustomer) {
+					validCustomerId = existingCustomer.id;
+				}
+			}
+
 			return await ctx.db.transaction(async (tx) => {
 				// Creates a suspended order that can be retrieved later
 				const [order] = await tx
 					.insert(orders)
 					.values({
-						customer_id: input.customerId,
+						customer_id: validCustomerId,
 						total_amount: input.total,
 						status: "suspended",
 						user_uid: userId,

@@ -593,13 +593,14 @@ function POSContent() {
 			setExtraChargesReason("");
 			setCustomBillDate("");
 
-			utils.orders.list.invalidate();
-			utils.cashbook.getLedger.invalidate();
-			utils.cashbook.getDailySummary.invalidate();
-			utils.pos.catalog.invalidate();
-			utils.inventory.list.invalidate();
-			utils.warehouse.invalidate();
-			utils.dashboard.invalidate();
+			// Non-blocking background cache invalidation so UI resets instantly without freezing
+			setTimeout(() => {
+				utils.orders.list.invalidate();
+				utils.cashbook.getLedger.invalidate();
+				utils.cashbook.getDailySummary.invalidate();
+				utils.pos.catalog.invalidate();
+				utils.inventory.list.invalidate();
+			}, 50);
 
 			if (resumeId) {
 				window.history.replaceState({}, "", "/sales/pos");

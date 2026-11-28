@@ -48,6 +48,8 @@ import {
 	Trash2Icon,
 	TruckIcon,
 	XIcon,
+	ChevronLeft,
+	ChevronRight,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
@@ -175,6 +177,26 @@ export default function CustomerProductsPage() {
 	const [search, setSearch] = useState("");
 	const [category, setCategory] = useState<string>("all");
 	const searchBarRef = useRef<HTMLDivElement>(null);
+
+	// Category horizontal pills scroll and corner proximity navigation
+	const pillsContainerRef = useRef<HTMLDivElement>(null);
+	const [canScrollLeft, setCanScrollLeft] = useState(false);
+	const [canScrollRight, setCanScrollRight] = useState(false);
+
+	const checkScrollability = () => {
+		const el = pillsContainerRef.current;
+		if (!el) return;
+		setCanScrollLeft(el.scrollLeft > 4);
+		setCanScrollRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 4);
+	};
+
+	const scrollPills = (direction: "left" | "right") => {
+		if (pillsContainerRef.current) {
+			const amount = direction === "left" ? -220 : 220;
+			pillsContainerRef.current.scrollBy({ left: amount, behavior: "smooth" });
+			setTimeout(checkScrollability, 350);
+		}
+	};
 
 	const handleCategoryChange = (newCat: string) => {
 		setCategory(newCat);
@@ -354,6 +376,22 @@ export default function CustomerProductsPage() {
 		if (category === "all") return products ?? [];
 		return (products ?? []).filter((p) => p.category === category);
 	}, [products, category]);
+
+	useEffect(() => {
+		checkScrollability();
+		window.addEventListener("resize", checkScrollability);
+		return () => window.removeEventListener("resize", checkScrollability);
+	}, [categories]);
+
+	useEffect(() => {
+		if (pillsContainerRef.current) {
+			const activeBtn = pillsContainerRef.current.querySelector<HTMLButtonElement>('[data-active="true"]');
+			if (activeBtn) {
+				activeBtn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+			}
+			setTimeout(checkScrollability, 300);
+		}
+	}, [category]);
 
 	const productsWithDeals = useMemo(
 		() => (products ?? []).filter((p) => p.hasActiveOffer),
@@ -858,7 +896,7 @@ export default function CustomerProductsPage() {
 			{/* Sticky Search & Filter Bar */}
 			<div
 				ref={searchBarRef}
-				className="sticky top-14 z-30 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 py-2.5 bg-background/85 backdrop-blur-xl border-b border-border/60 transition-all duration-200 shadow-sm"
+				className="sticky top-0 z-30 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 py-2 bg-background/95 backdrop-blur-xl border-b border-border/60 transition-all duration-200 shadow-sm"
 			>
 				<Card className="border-border/70 bg-card/90 shadow-xs backdrop-blur-md">
 					<CardContent className="flex flex-col gap-2.5 p-2.5 sm:flex-row sm:items-center sm:gap-3 sm:p-3">
@@ -885,7 +923,7 @@ export default function CustomerProductsPage() {
 								<SelectValue placeholder={t.allCategories} />
 							</SelectTrigger>
 							<SelectContent position="popper" side="bottom" sideOffset={6} collisionPadding={12} className="max-h-72 sm:max-h-80">
-								<SelectItem value="all">{t.allCategories}</SelectItem>
+								<SelectItem value="all">{t.allCategories} ({products?.length ?? 0})</SelectItem>
 								{categories.map((cat) => (
 									<SelectItem key={cat} value={cat}>
 										{cat}
@@ -894,6 +932,80 @@ export default function CustomerProductsPage() {
 							</SelectContent>
 						</Select>
 					</CardContent>
+
+					{/* Category Quick Pills with Left/Right Scroll and Auto-Center */}
+					{categories.length > 0 && (
+						<div className="relative px-2.5 pb-2.5 sm:px-3 sm:pb-3 flex items-center group/pills border-t border-border/40 pt-2">
+							{/* Left Arrow Scroll Button */}
+							<button
+								type="button"
+								onClick={() => scrollPills("left")}
+								className={`absolute left-2 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-border/80 bg-background/95 text-foreground shadow-md backdrop-blur-md transition-all duration-200 hover:bg-muted hover:scale-105 active:scale-95 ${
+									canScrollLeft ? "opacity-100" : "pointer-events-none opacity-0"
+								}`}
+								aria-label="Scroll categories left"
+							>
+								<ChevronLeft className="h-3.5 w-3.5" />
+							</button>
+
+							{/* Left Fade Gradient */}
+							{canScrollLeft && (
+								<div className="pointer-events-none absolute left-2 top-0 bottom-0 z-10 w-6 bg-gradient-to-r from-background to-transparent" />
+							)}
+
+							{/* Scrollable Pills Row */}
+							<div
+								ref={pillsContainerRef}
+								onScroll={checkScrollability}
+								className="flex items-center gap-1.5 overflow-x-auto pb-0.5 pt-0.5 text-xs scrollbar-none scroll-smooth px-1 w-full"
+							>
+								<button
+									type="button"
+									data-active={category === "all"}
+									onClick={() => handleCategoryChange("all")}
+									className={`shrink-0 rounded-full px-3 py-1 text-xs transition-all ${
+										category === "all"
+											? "bg-foreground text-background font-semibold shadow-2xs"
+											: "border border-border/80 bg-muted/30 text-muted-foreground hover:border-foreground/30 hover:text-foreground"
+									}`}
+								>
+									{t.allCategories} ({products?.length ?? 0})
+								</button>
+								{categories.map((cat) => (
+									<button
+										key={cat}
+										type="button"
+										data-active={category === cat}
+										onClick={() => handleCategoryChange(cat)}
+										className={`shrink-0 rounded-full px-3 py-1 text-xs transition-all ${
+											category === cat
+												? "bg-foreground text-background font-semibold shadow-2xs"
+												: "border border-border/80 bg-muted/30 text-muted-foreground hover:border-foreground/30 hover:text-foreground"
+										}`}
+									>
+										{cat}
+									</button>
+								))}
+							</div>
+
+							{/* Right Fade Gradient */}
+							{canScrollRight && (
+								<div className="pointer-events-none absolute right-2 top-0 bottom-0 z-10 w-6 bg-gradient-to-l from-background to-transparent" />
+							)}
+
+							{/* Right Arrow Scroll Button */}
+							<button
+								type="button"
+								onClick={() => scrollPills("right")}
+								className={`absolute right-2 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-border/80 bg-background/95 text-foreground shadow-md backdrop-blur-md transition-all duration-200 hover:bg-muted hover:scale-105 active:scale-95 ${
+									canScrollRight ? "opacity-100" : "pointer-events-none opacity-0"
+								}`}
+								aria-label="Scroll categories right"
+							>
+								<ChevronRight className="h-3.5 w-3.5" />
+							</button>
+						</div>
+					)}
 				</Card>
 			</div>
 

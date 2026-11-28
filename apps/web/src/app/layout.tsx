@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Inter, Noto_Sans_Devanagari } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
@@ -81,7 +82,7 @@ export default async function RootLayout({
 
 	return (
 		<html lang={locale} suppressHydrationWarning>
-			<head>
+			<head suppressHydrationWarning>
 				<link rel="manifest" href="/manifest.json" />
 				<link rel="icon" type="image/png" href="/logo.png" />
 				<link rel="shortcut icon" href="/logo.png" />
@@ -110,6 +111,40 @@ export default async function RootLayout({
 				className={`${inter.className} ${notoDevanagari.variable} ${inter.variable}`}
 				suppressHydrationWarning
 			>
+				<Script
+					id="ignore-extension-crashes"
+					strategy="beforeInteractive"
+					dangerouslySetInnerHTML={{
+						__html: `(function(){
+							if(typeof window!=='undefined'){
+								window.addEventListener('error',function(e){
+									if(e.filename&&e.filename.startsWith('chrome-extension://')){
+										e.stopImmediatePropagation();
+										e.preventDefault();
+										return true;
+									}
+								},true);
+								window.addEventListener('unhandledrejection',function(e){
+									var reason=e.reason&&e.reason.stack?e.reason.stack:'';
+									if(reason.indexOf('chrome-extension://')!==-1){
+										e.stopImmediatePropagation();
+										e.preventDefault();
+										return true;
+									}
+								},true);
+								if(typeof MutationObserver!=='undefined'){
+									new MutationObserver(function(mutations){
+										mutations.forEach(function(m){
+											if(m.type==='attributes'&&m.attributeName==='bis_skin_checked'){
+												m.target.removeAttribute('bis_skin_checked');
+											}
+										});
+									}).observe(document.documentElement,{attributes:true,subtree:true,attributeFilter:['bis_skin_checked']});
+								}
+							}
+						})();`,
+					}}
+				/>
 				<NextIntlClientProvider locale={locale} messages={messages}>
 					<ThemeProvider
 						attribute="class"
@@ -119,7 +154,7 @@ export default async function RootLayout({
 					>
 						<TRPCProvider>
 							<SmoothScrollProvider>
-								<main>{children}</main>
+								<main suppressHydrationWarning>{children}</main>
 								<Toaster richColors position="top-right" />
 								<CookieConsent />
 								<ServiceWorkerRegister />
