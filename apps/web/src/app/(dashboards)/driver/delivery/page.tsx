@@ -1286,10 +1286,46 @@ export default function DriverLiveDeliveryPage() {
 			setCashAmount(0);
 			setOnlineAmount(finalTotal);
 		} else {
-			const half = Math.round(finalTotal / 2);
+			const half = Math.round((finalTotal / 2) * 100) / 100;
 			setCashAmount(half);
-			setOnlineAmount(finalTotal - half);
+			setOnlineAmount(Math.round((finalTotal - half) * 100) / 100);
 		}
+	};
+
+	const handleCashChange = (valStr: string) => {
+		if (valStr === "") {
+			setCashAmount(0);
+			setOnlineAmount(finalTotal);
+			return;
+		}
+		const enteredCash = Number(valStr);
+		if (Number.isNaN(enteredCash) || enteredCash < 0) {
+			setCashAmount(0);
+			setOnlineAmount(finalTotal);
+			return;
+		}
+		const cash = Math.min(finalTotal, enteredCash);
+		const autoOnline = Math.max(0, Math.round((finalTotal - cash) * 100) / 100);
+		setCashAmount(enteredCash);
+		setOnlineAmount(autoOnline);
+	};
+
+	const handleOnlineChange = (valStr: string) => {
+		if (valStr === "") {
+			setOnlineAmount(0);
+			setCashAmount(finalTotal);
+			return;
+		}
+		const enteredOnline = Number(valStr);
+		if (Number.isNaN(enteredOnline) || enteredOnline < 0) {
+			setOnlineAmount(0);
+			setCashAmount(finalTotal);
+			return;
+		}
+		const online = Math.min(finalTotal, enteredOnline);
+		const autoCash = Math.max(0, Math.round((finalTotal - online) * 100) / 100);
+		setOnlineAmount(enteredOnline);
+		setCashAmount(autoCash);
 	};
 
 	// ── Submit handover ────────────────────────────────────────────────────────
@@ -3097,9 +3133,7 @@ export default function DriverLiveDeliveryPage() {
 												<Input
 													type="number"
 													value={cashAmount || ""}
-													onChange={(e) =>
-														setCashAmount(Number(e.target.value))
-													}
+													onChange={(e) => handleCashChange(e.target.value)}
 													placeholder="0"
 													className="font-mono text-sm h-9"
 												/>
@@ -3111,9 +3145,7 @@ export default function DriverLiveDeliveryPage() {
 												<Input
 													type="number"
 													value={onlineAmount || ""}
-													onChange={(e) =>
-														setOnlineAmount(Number(e.target.value))
-													}
+													onChange={(e) => handleOnlineChange(e.target.value)}
 													placeholder="0"
 													className="font-mono text-sm h-9"
 												/>
