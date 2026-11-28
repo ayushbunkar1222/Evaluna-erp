@@ -40,29 +40,37 @@ export default function ManagerDashboard() {
 	const trpc = useTRPC();
 	const utils = trpc.useUtils();
 
-	// Queries Sourced Entirely From Real DB
+	// Queries Sourced Entirely From Real DB (Cached with staleTime, no redundant polling)
 	const { data: stats, isLoading: statsLoading } =
 		trpc.manager.getDashboardStats.useQuery(undefined, {
-			refetchInterval: 90000,
+			staleTime: 5 * 60 * 1000,
+			refetchOnWindowFocus: false,
 		});
 	const { data: employees = [], isLoading: employeesLoading } =
 		trpc.manager.getEmployees.useQuery(undefined, {
-			refetchInterval: 90000,
+			staleTime: 5 * 60 * 1000,
+			refetchOnWindowFocus: false,
 		});
 	const { data: pendingApprovals = [], isLoading: approvalsLoading } =
 		trpc.manager.getApprovals.useQuery(
 			{ status: "pending" },
-			{ refetchInterval: 90000 },
+			{
+				staleTime: 5 * 60 * 1000,
+				refetchOnWindowFocus: false,
+			},
 		);
 	const { data: exceptions = [], isLoading: exceptionsLoading } =
 		trpc.manager.getExceptions.useQuery(undefined, {
-			refetchInterval: 90000,
+			staleTime: 5 * 60 * 1000,
+			refetchOnWindowFocus: false,
 		});
 	const { data: workload = [] } = trpc.manager.getWorkload.useQuery(undefined, {
-		refetchInterval: 90000,
+		staleTime: 5 * 60 * 1000,
+		refetchOnWindowFocus: false,
 	});
 	const { data: activity = [] } = trpc.manager.getActivity.useQuery(undefined, {
-		refetchInterval: 90000,
+		staleTime: 5 * 60 * 1000,
+		refetchOnWindowFocus: false,
 	});
 
 	// Mutations Sourced Entirely From Real DB

@@ -47,7 +47,7 @@ export default function VanReturnVerificationPage() {
 	// Queries
 	const { data: plansData, isLoading: loadingPlans } = trpc.vanStock.listPlans.useQuery(
 		{ limit: 100 },
-		{ refetchInterval: 60000 }
+		{ staleTime: 300000, }
 	);
 
 	const { data: planDetail } = trpc.vanStock.getPlanDetail.useQuery(
