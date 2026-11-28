@@ -91,9 +91,7 @@ export default function CustomerOrderInboxPage() {
 		error,
 		refetch,
 	} = trpc.orders.listPendingReview.useQuery(undefined, {
-		refetchInterval: 120000,
-		refetchIntervalInBackground: false,
-		refetchOnWindowFocus: false,
+		staleTime: 300000, refetchOnWindowFocus: false,
 	});
 
 	const cancelMutation = trpc.orders.cancelOrder.useMutation({

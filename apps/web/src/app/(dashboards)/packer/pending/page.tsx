@@ -67,9 +67,7 @@ export default function PackerPendingPage() {
 		error,
 		refetch,
 	} = trpc.packer.getPendingToPack.useQuery(undefined, {
-		refetchInterval: 90000,
-		refetchIntervalInBackground: false,
-	});
+		staleTime: 300000, });
 
 	const claimPackMutation = trpc.packer.claimNextPackTask.useMutation({
 		onSuccess: (data) => {

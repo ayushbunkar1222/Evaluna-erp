@@ -83,33 +83,41 @@ function LoginForm() {
 		e.preventDefault();
 		setIsPending(true);
 		setLocalError(null);
-		const formData = new FormData(e.currentTarget);
-		const emailVal = formData.get("email") as string;
-		const res = await login(formData);
-		if (res && !res.success) {
-			setLocalError(res.error || "invalid-credentials");
-			if (res.error === "email-not-verified") {
-				setUnverifiedEmail(res.email || emailVal || "");
+		try {
+			const formData = new FormData(e.currentTarget);
+			const emailVal = formData.get("email") as string;
+			const res = await login(formData);
+			if (res && !res.success) {
+				setLocalError(res.error || "invalid-credentials");
+				if (res.error === "email-not-verified") {
+					setUnverifiedEmail(res.email || emailVal || "");
+				}
+				setIsPending(false);
+			} else if (res && (res as any).requires2FA) {
+				const targetEmail = (res as any).email || emailVal || "";
+				setEmailForOtp(targetEmail);
+				setAuthMode("2fa");
+				setIsPending(false);
+				if (typeof window !== "undefined") {
+					const url = new URL(window.location.href);
+					url.searchParams.set("step", "2fa");
+					url.searchParams.set("email", targetEmail);
+					window.history.replaceState({}, "", url.toString());
+				}
+			} else if (res && res.success && res.redirectUrl) {
+				const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
+				let target = res.redirectUrl;
+				if (basePath && target.startsWith("/") && !target.startsWith(basePath)) {
+					target = basePath + target;
+				}
+				window.location.href = target;
+			} else {
+				setIsPending(false);
 			}
+		} catch (err: any) {
+			console.error("Login submission error:", err);
+			setLocalError("An unexpected error occurred. Please try again.");
 			setIsPending(false);
-		} else if (res && (res as any).requires2FA) {
-			const targetEmail = (res as any).email || emailVal || "";
-			setEmailForOtp(targetEmail);
-			setAuthMode("2fa");
-			setIsPending(false);
-			if (typeof window !== "undefined") {
-				const url = new URL(window.location.href);
-				url.searchParams.set("step", "2fa");
-				url.searchParams.set("email", targetEmail);
-				window.history.replaceState({}, "", url.toString());
-			}
-		} else if (res && res.success && res.redirectUrl) {
-			const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
-			let target = res.redirectUrl;
-			if (basePath && target.startsWith("/") && !target.startsWith(basePath)) {
-				target = basePath + target;
-			}
-			window.location.replace(target);
 		}
 	}
 

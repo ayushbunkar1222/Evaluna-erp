@@ -94,7 +94,7 @@ export default function PickerDashboard() {
 		error,
 	} = trpc.picker.getDashboardStats.useQuery(
 		{},
-		{ refetchInterval: 90000, refetchIntervalInBackground: false },
+		{ staleTime: 300000, },
 	);
 
 	const claimNextMutation = trpc.picker.claimNextTask.useMutation({

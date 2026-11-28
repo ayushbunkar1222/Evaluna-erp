@@ -29,8 +29,7 @@ export default function Layout({
 	const { data: pendingData } = trpc.orders.getPendingCount.useQuery(
 		undefined,
 		{
-			refetchInterval: 120000,
-			refetchIntervalInBackground: false,
+			staleTime: 5 * 60 * 1000,
 			refetchOnWindowFocus: false,
 		},
 	);

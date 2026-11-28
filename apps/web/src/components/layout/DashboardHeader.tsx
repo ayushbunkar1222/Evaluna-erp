@@ -101,7 +101,7 @@ export function DashboardHeader({
 	// Queries
 	const { data: unreadCountData } = trpc.notifications.unreadCount.useQuery(
 		{},
-		{ refetchInterval: 45000, refetchIntervalInBackground: false, refetchOnWindowFocus: false },
+		{ staleTime: 5 * 60 * 1000, refetchOnWindowFocus: false },
 	);
 	const unreadCount = unreadCountData?.count || 0;
 
@@ -162,8 +162,7 @@ export function DashboardHeader({
 	});
 	const { data: todayAttendance, refetch: refetchToday } =
 		trpc.attendance.getToday.useQuery(undefined, {
-			refetchInterval: 90000,
-			refetchIntervalInBackground: false,
+			staleTime: 5 * 60 * 1000,
 			refetchOnWindowFocus: false,
 		});
 

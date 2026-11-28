@@ -40,8 +40,7 @@ export default function AnalyticsPage() {
 		isRefetching,
 		refetch,
 	} = trpc.warehouse.getThroughputAnalytics.useQuery(undefined, {
-		refetchInterval: 90000,
-		refetchOnWindowFocus: false,
+		staleTime: 300000, refetchOnWindowFocus: false,
 	});
 
 	const { data: locationsList } = trpc.warehouse.getLocations.useQuery({});

@@ -58,9 +58,7 @@ export default function PackerDashboard() {
 		isLoading: isLoadingPending,
 		refetch: refetchPending,
 	} = trpc.packer.getPendingToPack.useQuery(undefined, {
-		refetchInterval: 90000,
-		refetchIntervalInBackground: false,
-	});
+		staleTime: 300000, });
 	const { data: historyList } = trpc.packer.getPackingHistory.useQuery({});
 
 	const packMutation = trpc.packer.packOrder.useMutation({

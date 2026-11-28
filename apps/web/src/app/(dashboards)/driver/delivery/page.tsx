@@ -211,9 +211,7 @@ export default function DriverLiveDeliveryPage() {
 		isLoading: isDashboardLoading,
 		refetch: refetchDashboard,
 	} = trpc.driver.getMobileDashboard.useQuery({}, {
-		refetchInterval: 120000,
-		refetchIntervalInBackground: false,
-		refetchOnWindowFocus: false,
+		staleTime: 300000, refetchOnWindowFocus: false,
 	});
 
 	const {
@@ -221,9 +219,7 @@ export default function DriverLiveDeliveryPage() {
 		isLoading: isRouteLoading,
 		refetch: refetchStops,
 	} = trpc.driver.getRouteStops.useQuery(undefined, {
-		refetchInterval: 120000,
-		refetchIntervalInBackground: false,
-		refetchOnWindowFocus: false,
+		staleTime: 300000, refetchOnWindowFocus: false,
 	});
 
 	const isLoading = isDashboardLoading || isRouteLoading;
@@ -302,7 +298,7 @@ export default function DriverLiveDeliveryPage() {
 	const { data: vanStockData, refetch: refetchVanStock } =
 		trpc.driver.getVanStock.useQuery(
 			activeStop?.trip_id ? { trip_id: activeStop.trip_id } : undefined,
-			{ refetchInterval: 60000 },
+			{ staleTime: 300000, },
 		);
 
 	const availableVanItems = useMemo(() => {

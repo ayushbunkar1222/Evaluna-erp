@@ -50,9 +50,7 @@ export default function LoadingHistoryPage() {
 			endDate: endDate || undefined,
 		},
 		{
-			refetchInterval: 120000,
-			refetchIntervalInBackground: false,
-			refetchOnWindowFocus: false,
+			staleTime: 300000, refetchOnWindowFocus: false,
 		},
 	);
 

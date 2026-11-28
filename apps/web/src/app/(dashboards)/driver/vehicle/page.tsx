@@ -47,8 +47,7 @@ export default function DriverVehiclePage() {
 		isLoading: isVanStockLoading,
 		refetch: refetchVanStock,
 	} = trpc.driver.getVanStock.useQuery(undefined, {
-		refetchInterval: 60000,
-	});
+		staleTime: 300000, });
 
 	const [isReportModalOpen, setIsReportModalOpen] = useState(false);
 	const [issueCategory, setIssueCategory] = useState("Tyre / Brakes");

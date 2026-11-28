@@ -97,15 +97,14 @@ export default function CustomerOrdersPage() {
 		isLoading,
 		error,
 	} = trpc.customer.getMyOrders.useQuery(undefined, {
-		refetchInterval: 120000, // Poll every 30s when tab is active
-		refetchIntervalInBackground: false,
+		staleTime: 5 * 60 * 1000,
 		refetchOnWindowFocus: false,
 	});
 
 	const { data: orderDetail, isLoading: detailLoading } =
 		trpc.customer.getMyOrder.useQuery(
 			{ id: selectedOrderId! },
-			{ enabled: selectedOrderId !== null, refetchInterval: 60000 },
+			{ enabled: selectedOrderId !== null, staleTime: 5 * 60 * 1000, refetchOnWindowFocus: false },
 		);
 
 	const filteredOrders = useMemo(() => {

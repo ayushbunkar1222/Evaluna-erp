@@ -67,7 +67,7 @@ export const ROLE_DASHBOARD_MAP: Record<Role, string> = {
 	hr: "/hr",
 	finance: "/finance",
 	marketing: "/marketing",
-	warehouse_supervisor: "/warehouse",
+	warehouse_supervisor: "/dashboard/warehouse",
 	putter: "/putter",
 	picker: "/picker",
 	packer: "/packer",

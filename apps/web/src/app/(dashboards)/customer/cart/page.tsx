@@ -82,7 +82,7 @@ export default function CustomerCartPage() {
 		refetch: refetchCart,
 	} = trpc.customer.getCart.useQuery(undefined, {
 		refetchOnWindowFocus: false,
-		refetchInterval: 60000,
+		staleTime: 5 * 60 * 1000,
 		enabled: !!session?.user,
 	});
 

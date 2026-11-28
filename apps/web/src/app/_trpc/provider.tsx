@@ -27,7 +27,7 @@ export default function TRPCProvider({
 						refetchOnWindowFocus: false,
 						refetchOnMount: false,
 						refetchIntervalInBackground: false,
-						retry: 1,
+						retry: false,
 						networkMode: "offlineFirst",
 					},
 					mutations: {

@@ -69,8 +69,7 @@ export default function WorkforcePage() {
 	} = trpc.staff.list.useQuery(
 		{ limit: 200 },
 		{
-			refetchInterval: 90000,
-			refetchOnWindowFocus: false,
+			staleTime: 300000, refetchOnWindowFocus: false,
 		},
 	);
 

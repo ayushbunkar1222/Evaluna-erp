@@ -54,9 +54,7 @@ export default function TripLoadingDetailsPage({
 	} = trpc.loader.getTripLoadingDetails.useQuery(
 		{ tripId: numericTripId },
 		{
-			refetchInterval: 90000,
-			refetchIntervalInBackground: false,
-			refetchOnWindowFocus: false,
+			staleTime: 300000, refetchOnWindowFocus: false,
 		},
 	);
 

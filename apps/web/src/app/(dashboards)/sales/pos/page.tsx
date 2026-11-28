@@ -398,8 +398,7 @@ function POSContent() {
 			status: "active",
 		},
 		{
-			refetchInterval: 120000,
-		},
+			staleTime: 300000, },
 	);
 	const activeOffersCount = dailyOffersData?.length || 0;
 

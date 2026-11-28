@@ -381,7 +381,7 @@ export function NotificationModal({ open, onOpenChange }: NotificationModalProps
 		refetch,
 	} = trpc.notifications.list.useQuery(
 		{ limit: 40 },
-		{ enabled: open, refetchInterval: 90000, refetchOnWindowFocus: false },
+		{ enabled: open, staleTime: 300000, refetchOnWindowFocus: false },
 	);
 
 	const markAsReadMutation = trpc.notifications.markAsRead.useMutation({

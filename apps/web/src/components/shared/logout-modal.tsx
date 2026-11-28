@@ -55,8 +55,8 @@ export function LogoutModal({ open, onOpenChange }: LogoutModalProps) {
 		} catch (_err) {
 			// Ignore any network abort errors during fast teardown
 		} finally {
-			// 4. Force browser navigation to login page with replace to prevent bfcache replay
-			window.location.replace("/login");
+			// 4. Force browser navigation to login page
+			window.location.href = "/login";
 		}
 	};
 

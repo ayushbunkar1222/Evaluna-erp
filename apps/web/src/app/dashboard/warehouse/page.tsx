@@ -42,7 +42,7 @@ export default function WMSDashboardOverview() {
 		trpc.warehouse.getOverviewStats.useQuery(
 			{},
 			{
-				refetchInterval: 90000,
+				staleTime: 5 * 60 * 1000,
 				refetchOnWindowFocus: false,
 			},
 		);
@@ -53,7 +53,7 @@ export default function WMSDashboardOverview() {
 			branch_id: undefined,
 		},
 		{
-			refetchInterval: 120000,
+			staleTime: 5 * 60 * 1000,
 			refetchOnWindowFocus: false,
 		},
 	);

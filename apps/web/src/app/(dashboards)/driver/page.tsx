@@ -49,9 +49,7 @@ export default function DriverDashboard() {
 	} = trpc.driver.getMobileDashboard.useQuery(
 		{},
 		{
-			refetchInterval: 120000,
-			refetchIntervalInBackground: false,
-			refetchOnWindowFocus: false,
+			staleTime: 300000, refetchOnWindowFocus: false,
 		},
 	);
 
@@ -61,7 +59,7 @@ export default function DriverDashboard() {
 
 	const { data: dispatches = [] } = trpc.vanStock.getMyDispatches.useQuery(
 		undefined,
-		{ refetchInterval: 90000 }
+		{ staleTime: 300000, }
 	);
 	const activeDispatch = (dispatches as any[]).find((d: any) => d.status === "DISPATCHED") || (dispatches as any[])[0];
 

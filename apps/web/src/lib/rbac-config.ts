@@ -36,7 +36,7 @@ export const ROLE_DASHBOARD_MAP: Record<RoleName, string> = {
 	Finance: "/finance",
 	Marketing: "/marketing",
 	Procurement: "/procurement",
-	"Warehouse Supervisor": "/warehouse",
+	"Warehouse Supervisor": "/dashboard/warehouse",
 	Putter: "/putter",
 	Picker: "/picker",
 	Packer: "/packer",
@@ -83,9 +83,9 @@ export function getCanonicalDashboardRoute(roleName: string): string {
 		"sales person": "/sales",
 		"delivery manager": "/manager",
 		customer: "/customer",
-		warehouse: "/warehouse",
-		"warehouse supervisor": "/warehouse",
-		"warehouse operations": "/warehouse",
+		warehouse: "/dashboard/warehouse",
+		"warehouse supervisor": "/dashboard/warehouse",
+		"warehouse operations": "/dashboard/warehouse",
 		procurement: "/procurement",
 	};
 

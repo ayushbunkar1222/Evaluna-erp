@@ -139,8 +139,7 @@ export function CashBookView({ title, subtitle }: CashBookViewProps) {
 	} = trpc.cashbook.getDailySummary.useQuery(
 		{ period },
 		{
-			refetchInterval: 90000,
-			refetchOnWindowFocus: false,
+			staleTime: 300000, refetchOnWindowFocus: false,
 		},
 	);
 
@@ -158,8 +157,7 @@ export function CashBookView({ title, subtitle }: CashBookViewProps) {
 			search: searchQuery || undefined,
 		},
 		{
-			refetchInterval: 90000,
-			refetchOnWindowFocus: false,
+			staleTime: 300000, refetchOnWindowFocus: false,
 		},
 	);
 

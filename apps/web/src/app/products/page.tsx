@@ -125,13 +125,15 @@ export default function PublicProductsCatalogPage() {
 			search: search.trim() || undefined,
 		},
 		{
-			refetchInterval: 60000,
+			staleTime: 5 * 60 * 1000,
+			refetchOnWindowFocus: false,
 		},
 	);
 
 	// Fetch server cart if user is logged in
 	const { data: serverCart } = trpc.customer.getCart.useQuery(undefined, {
-		refetchInterval: 60000,
+		staleTime: 5 * 60 * 1000,
+		refetchOnWindowFocus: false,
 		enabled: !!session?.user,
 	});
 

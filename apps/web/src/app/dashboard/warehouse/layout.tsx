@@ -33,8 +33,7 @@ export default function WarehouseWMSLayout({
 	const { data: stats } = trpc.warehouse.getOverviewStats.useQuery(
 		{},
 		{
-			refetchInterval: 120000,
-			refetchIntervalInBackground: false,
+			staleTime: 5 * 60 * 1000,
 			refetchOnWindowFocus: false,
 		},
 	);

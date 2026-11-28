@@ -29,8 +29,7 @@ export default function FinanceLayout({
 	const { data: stats } = trpc.finance.getDashboardStats.useQuery(
 		{},
 		{
-			refetchInterval: 120000,
-			refetchIntervalInBackground: false,
+			staleTime: 5 * 60 * 1000,
 			refetchOnWindowFocus: false,
 		},
 	);

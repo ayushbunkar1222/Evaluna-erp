@@ -31,7 +31,7 @@ export default function MarketingLayout({
 }) {
 	const trpc = useTRPC();
 	const notifsQuery = trpc.instagram.getNotifications.useQuery(undefined, {
-		refetchInterval: 120000,
+		staleTime: 5 * 60 * 1000,
 		refetchOnWindowFocus: false,
 	});
 

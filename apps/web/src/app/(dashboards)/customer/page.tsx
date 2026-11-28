@@ -40,9 +40,7 @@ export default function CustomerDashboard() {
 		error,
 	} = trpc.customer.getPortalStats.useQuery(undefined, {
 		suspense: false,
-		refetchInterval: 120000,
-		refetchIntervalInBackground: false,
-		refetchOnWindowFocus: false,
+		staleTime: 300000, refetchOnWindowFocus: false,
 	});
 
 	// Fetch top products for quick catalog pricing preview
@@ -50,8 +48,7 @@ export default function CustomerDashboard() {
 		{},
 		{
 			suspense: false,
-			refetchInterval: 60000,
-		},
+			staleTime: 300000, },
 	);
 
 	// Translations Dictionary

@@ -75,19 +75,16 @@ export default function PickingPage() {
 		isRefetching,
 		refetch,
 	} = trpc.warehouse.getPickingQueue.useQuery(undefined, {
-		refetchInterval: 60000,
-		refetchOnWindowFocus: false,
+		staleTime: 300000, refetchOnWindowFocus: false,
 	});
 
 	const { data: pickerList } = trpc.staff.getPickers.useQuery(undefined, {
-		refetchInterval: 90000,
-		refetchOnWindowFocus: false,
+		staleTime: 300000, refetchOnWindowFocus: false,
 	});
 
 	const { data: pipelineHealth, refetch: refetchPipeline } =
 		trpc.warehouse.getPipelineHealth.useQuery(undefined, {
-			refetchInterval: 60000,
-			refetchOnWindowFocus: false,
+			staleTime: 300000, refetchOnWindowFocus: false,
 		});
 
 	// Mutations

@@ -49,8 +49,7 @@ export default function InspectionsPage() {
 		isRefetching,
 		refetch,
 	} = trpc.warehouse.getReceivingInspections.useQuery(undefined, {
-		refetchInterval: 90000,
-		refetchOnWindowFocus: false,
+		staleTime: 300000, refetchOnWindowFocus: false,
 	});
 
 	// Calculated stats

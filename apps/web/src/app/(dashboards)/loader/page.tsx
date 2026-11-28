@@ -60,9 +60,7 @@ export default function LoaderDashboard() {
 		isLoading: isLoadingStats,
 		refetch: refetchStats,
 	} = trpc.loader.getDashboardStats.useQuery(undefined, {
-		refetchInterval: 120000,
-		refetchIntervalInBackground: false,
-		refetchOnWindowFocus: false,
+		staleTime: 300000, refetchOnWindowFocus: false,
 	});
 
 	const {
@@ -70,9 +68,7 @@ export default function LoaderDashboard() {
 		isLoading: isLoadingQueue,
 		refetch: refetchQueue,
 	} = trpc.loader.getLoadingQueue.useQuery(undefined, {
-		refetchInterval: 120000,
-		refetchIntervalInBackground: false,
-		refetchOnWindowFocus: false,
+		staleTime: 300000, refetchOnWindowFocus: false,
 	});
 
 	const {
@@ -81,7 +77,7 @@ export default function LoaderDashboard() {
 		refetch: refetchPackedOrders,
 	} = trpc.loader.getPackedOrdersQueue.useQuery(
 		{ search: orderSearch, status: orderStatusFilter },
-		{ refetchInterval: 60000 },
+		{ staleTime: 300000, },
 	);
 
 	const markLoadedMutation = trpc.loader.markDirectOrderLoaded.useMutation({

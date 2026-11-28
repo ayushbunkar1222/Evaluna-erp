@@ -25,12 +25,7 @@ export function TRPCReactProvider({ children }: { children: React.ReactNode }) {
 						refetchOnMount: false,
 						refetchIntervalInBackground: false,
 						networkMode: "offlineFirst", // Offline-first network mode for Vercel PWA
-						retry: (failureCount) => {
-							if (typeof window !== "undefined" && !window.navigator.onLine) {
-								return false;
-							}
-							return failureCount < 1;
-						},
+						retry: false,
 					},
 					mutations: {
 						networkMode: "offlineFirst",

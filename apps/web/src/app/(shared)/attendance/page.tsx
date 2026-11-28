@@ -83,9 +83,7 @@ export default function MyAttendancePage() {
 	const { data: today, isLoading } = trpc.attendance.getToday.useQuery(
 		undefined,
 		{
-			refetchInterval: 60000,
-			refetchIntervalInBackground: false,
-			refetchOnWindowFocus: false,
+			staleTime: 300000, refetchOnWindowFocus: false,
 		},
 	);
 

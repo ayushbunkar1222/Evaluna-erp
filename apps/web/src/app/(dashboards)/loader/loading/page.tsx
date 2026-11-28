@@ -52,9 +52,7 @@ export default function LoadingQueuePage() {
 	} = trpc.loader.getLoadingQueue.useQuery(
 		{ status: statusFilter, search: searchQuery },
 		{
-			refetchInterval: 120000,
-			refetchIntervalInBackground: false,
-			refetchOnWindowFocus: false,
+			staleTime: 300000, refetchOnWindowFocus: false,
 		},
 	);
 
@@ -73,7 +71,7 @@ export default function LoadingQueuePage() {
 						? "ready_for_loading"
 						: "all",
 		},
-		{ refetchInterval: 60000 },
+		{ staleTime: 300000, },
 	);
 
 	const markLoadedMutation = trpc.loader.markDirectOrderLoaded.useMutation({

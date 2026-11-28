@@ -92,9 +92,7 @@ export default function PickerPendingPage() {
 			date: datePreset === "custom" ? customDate : undefined,
 		},
 		{
-			refetchInterval: 90000,
-			refetchIntervalInBackground: false,
-		},
+			staleTime: 300000, },
 	);
 
 	const claimNextMutation = trpc.picker.claimNextTask.useMutation({

@@ -77,8 +77,7 @@ export default function ReceivingPage() {
 		isRefetching,
 		refetch,
 	} = trpc.warehouse.getReceivingPOs.useQuery(undefined, {
-		refetchInterval: 90000,
-		refetchOnWindowFocus: false,
+		staleTime: 300000, refetchOnWindowFocus: false,
 	});
 
 	// Mutations

@@ -208,13 +208,15 @@ export default function CustomerProductsPage() {
 			search: search.trim() || undefined,
 		},
 		{
-			refetchInterval: 60000,
+			staleTime: 5 * 60 * 1000,
+			refetchOnWindowFocus: false,
 		},
 	);
 
 	// Persistent server-side cart synchronization (when logged in)
 	const { data: serverCart } = trpc.customer.getCart.useQuery(undefined, {
-		refetchInterval: 60000,
+		staleTime: 5 * 60 * 1000,
+		refetchOnWindowFocus: false,
 		enabled: !!session?.user,
 	});
 

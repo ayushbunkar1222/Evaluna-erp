@@ -64,9 +64,7 @@ export default function DriverRoutePage() {
 		error,
 		refetch,
 	} = trpc.driver.getRouteStops.useQuery(undefined, {
-		refetchInterval: 120000,
-		refetchIntervalInBackground: false,
-		refetchOnWindowFocus: false,
+		staleTime: 300000, refetchOnWindowFocus: false,
 	});
 
 	// Modal States

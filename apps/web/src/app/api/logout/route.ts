@@ -56,24 +56,7 @@ async function handleLogout(request: NextRequest) {
 	let response: NextResponse;
 
 	if (acceptsHtml && request.method === "GET") {
-		const html = `<!DOCTYPE html>
-<html>
-<head>
-	<meta charset="utf-8">
-	<meta http-equiv="refresh" content="0;url=/login">
-	<title>Logging out...</title>
-	<script>window.location.replace("/login");</script>
-</head>
-<body style="font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#0f172a;color:#f8fafc;">
-	<p>Logging out... <a href="/login" style="color:#38bdf8;">Click here to return to login</a></p>
-</body>
-</html>`;
-		response = new NextResponse(html, {
-			status: 200,
-			headers: {
-				"Content-Type": "text/html; charset=utf-8",
-			},
-		});
+		response = NextResponse.redirect(new URL("/login", request.url), 303);
 	} else {
 		response = NextResponse.json(
 			{

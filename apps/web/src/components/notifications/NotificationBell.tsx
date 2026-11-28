@@ -31,11 +31,11 @@ export function NotificationBell({
 	const trpc = useTRPC();
 	const { session } = useSession();
 
-	// Query unread count with 10s auto-refresh (only for authenticated users)
+	// Query unread count (cached, refreshes on user action / route change)
 	const { data: unreadCountData } = trpc.notifications.unreadCount.useQuery(
 		branchId ? { branch_id: branchId } : {},
 		{
-			refetchInterval: 60000,
+			staleTime: 5 * 60 * 1000,
 			refetchOnWindowFocus: false,
 			enabled: !!session?.user,
 		},
