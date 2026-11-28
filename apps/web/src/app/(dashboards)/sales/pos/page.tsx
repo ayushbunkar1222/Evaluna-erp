@@ -398,7 +398,11 @@ function POSContent() {
 			status: "active",
 		},
 		{
-			staleTime: 300000, },
+			staleTime: 5 * 60 * 1000,
+			gcTime: 15 * 60 * 1000,
+			refetchOnWindowFocus: false,
+			refetchOnMount: false,
+		},
 	);
 	const activeOffersCount = dailyOffersData?.length || 0;
 
@@ -463,8 +467,10 @@ function POSContent() {
 	);
 
 	const { data: catalog, isLoading } = trpc.pos.catalog.useQuery(undefined, {
-		staleTime: 1000 * 30, // 30 seconds for live warehouse sync
+		staleTime: 5 * 60 * 1000, // 5 minutes client cache for zero compute cost & instant rendering
+		gcTime: 15 * 60 * 1000,
 		refetchOnWindowFocus: false,
+		refetchOnMount: false,
 	});
 
 	const [effectiveCatalog, setEffectiveCatalog] = useState<any[]>([]);
@@ -620,6 +626,8 @@ function POSContent() {
 			setDiscountReason("");
 			setExtraChargesAmount(0);
 			setExtraChargesReason("");
+			setCustomerDetails({});
+			setCustomerModalOpen(true);
 			utils.orders.list.invalidate();
 		},
 		onError: (err) => {
@@ -1334,6 +1342,9 @@ function POSContent() {
 	if (lastCompletedOrder) {
 		const handleClose = () => {
 			setLastCompletedOrder(null);
+			// Reset customer details and prompt selection for next sale
+			setCustomerDetails({});
+			setCustomerModalOpen(true);
 			const dest = activeReturnUrl || "/sales/pos";
 			setActiveReturnUrl(null);
 			if (typeof window !== "undefined") {
@@ -1492,7 +1503,7 @@ function POSContent() {
 							type="button"
 							variant="outline"
 							size="sm"
-							onClick={() => setPaymentModalOpen(true)}
+							onClick={() => setCustomerModalOpen(true)}
 							className="h-8 shrink-0 gap-1.5 border-emerald-500/40 bg-emerald-50/60 font-semibold text-emerald-800 text-xs hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300"
 						>
 							<User className="h-3.5 w-3.5 text-emerald-600" />
