@@ -540,7 +540,7 @@ export default function PublicProductsCatalogPage() {
 				{/* Search & Filter Toolbar */}
 				<div
 					ref={toolbarRef}
-					className="sticky top-14 sm:top-[60px] z-40 rounded-xl border border-border/70 bg-background/95 p-3.5 shadow-md backdrop-blur-md transition-all duration-150"
+					className="sticky top-0 z-40 rounded-xl border border-border/70 bg-background/95 p-3.5 shadow-md backdrop-blur-md transition-all duration-150"
 				>
 					<div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
 						{/* Search Input */}

@@ -5,6 +5,7 @@ import {
 	orderAudits,
 	orderItems,
 	orders,
+	customers,
 	paymentMethods,
 	pendingSync,
 	pickListItems,
