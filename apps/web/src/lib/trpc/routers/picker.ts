@@ -1207,7 +1207,7 @@ export const pickerRouter = router({
 				employeeName: r.assignedTo?.name || "Picker Staff",
 				tasksDone: 1,
 				totalItemsPicked: r.pickListItems.reduce(
-					(acc, it) => acc + (it.quantity_picked || 0),
+					(acc, it) => acc + (Number(it.quantity_picked) || 0),
 					0,
 				),
 				accuracyPct: 100,
