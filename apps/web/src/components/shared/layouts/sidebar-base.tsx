@@ -41,10 +41,18 @@ export function SidebarBase({
 
 	const handlePrefetch = (href?: string) => {
 		if (!href) return;
-		if (href.includes("customers")) utils.customers.list.prefetch();
-		else if (href.includes("orders")) utils.orders.list.prefetch();
-		else if (href.includes("products")) utils.products.list.prefetch();
-		else if (href.includes("suppliers")) utils.suppliers.list.prefetch();
+		try {
+			if (href.includes("customers")) utils.customers?.list?.prefetch?.();
+			else if (href.includes("orders")) utils.orders?.list?.prefetch?.();
+			else if (href.includes("products")) utils.products?.list?.prefetch?.();
+			else if (href.includes("suppliers")) utils.suppliers?.list?.prefetch?.();
+			else if (href.includes("inventory")) utils.inventory?.list?.prefetch?.();
+			else if (href.includes("sales")) utils.orders?.list?.prefetch?.();
+			else if (href.includes("finance")) utils.finance?.summary?.prefetch?.();
+			else if (href.includes("purchases")) utils.purchases?.list?.prefetch?.();
+		} catch {
+			// Silent fallback if prefetch encounters missing route
+		}
 	};
 
 	const toggleGroup = (name: string) => {
@@ -136,6 +144,7 @@ export function SidebarBase({
 														<Link
 															key={subItem.name}
 															href={subItem.href || "#"}
+															prefetch={true}
 															onClick={() => setIsOpen(false)}
 															className={cn(
 																"block rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-accent hover:text-accent-foreground cursor-pointer",
@@ -157,6 +166,7 @@ export function SidebarBase({
 								// Single Link
 								<Link
 									href={item.href || "#"}
+									prefetch={true}
 									onClick={() => setIsOpen(false)}
 									className={cn(
 										"flex items-center gap-3 rounded-md p-2 font-medium text-sm transition-colors hover:bg-accent hover:text-accent-foreground cursor-pointer",
