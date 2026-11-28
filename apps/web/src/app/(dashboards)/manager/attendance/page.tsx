@@ -238,7 +238,7 @@ export default function AttendancePage() {
 						<div className="overflow-x-auto">
 							<table className="w-full text-left text-xs">
 								<thead>
-									<tr className="border-b bg-slate-50/50 text-slate-500">
+									<tr className="border-b border-border bg-muted/60 text-muted-foreground">
 										<th className="p-3 font-semibold">{locale === "hi" ? "दिनांक" : "Date"}</th>
 										<th className="p-3 font-semibold">Employee / User</th>
 										<th className="p-3 font-semibold">Check-In Selfie</th>

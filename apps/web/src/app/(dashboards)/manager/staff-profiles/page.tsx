@@ -104,7 +104,7 @@ export default function StaffProfilesPage() {
 						<div className="overflow-x-auto">
 							<table className="w-full text-left text-xs">
 								<thead>
-									<tr className="border-b bg-slate-50/50 text-slate-500">
+									<tr className="border-b border-border bg-muted/60 text-muted-foreground">
 										<th className="p-3 font-semibold">User Name</th>
 										<th className="p-3 font-semibold">Email</th>
 										<th className="p-3 font-semibold">Assigned Role</th>
@@ -112,17 +112,17 @@ export default function StaffProfilesPage() {
 										<th className="p-3 font-semibold">Staff Link</th>
 									</tr>
 								</thead>
-								<tbody className="divide-y">
+								<tbody className="divide-y divide-border">
 									{userList.map((u: any) => {
 										return (
-											<tr key={u.id} className="hover:bg-slate-50/40">
-												<td className="p-3 font-bold text-slate-900 dark:text-slate-100">
+											<tr key={u.id} className="transition-colors hover:bg-muted/40">
+												<td className="p-3 font-bold text-foreground">
 													{u.name || "N/A"}
 												</td>
-												<td className="p-3 font-mono text-slate-600">
+												<td className="p-3 font-mono text-muted-foreground">
 													{u.email}
 												</td>
-												<td className="p-3 font-medium text-blue-600 capitalize">
+												<td className="p-3 font-medium text-blue-600 dark:text-blue-400 capitalize">
 													{u.role || "Staff"}
 												</td>
 												<td className="p-3">
@@ -136,8 +136,8 @@ export default function StaffProfilesPage() {
 													</Badge>
 												</td>
 												<td className="p-3">
-													<span className="flex items-center gap-1.5 font-semibold text-green-600">
-														<CheckCircle2 className="h-4 w-4 text-green-500" />
+													<span className="flex items-center gap-1.5 font-semibold text-emerald-600 dark:text-emerald-400">
+														<CheckCircle2 className="h-4 w-4 text-emerald-500" />
 														Profile Linked
 													</span>
 												</td>
@@ -148,7 +148,7 @@ export default function StaffProfilesPage() {
 										<tr>
 											<td
 												colSpan={5}
-												className="py-12 text-center text-slate-400 text-xs"
+												className="py-12 text-center text-muted-foreground text-xs"
 											>
 												No user accounts found in the system.
 											</td>
