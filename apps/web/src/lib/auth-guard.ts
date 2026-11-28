@@ -247,48 +247,67 @@ export async function getAuthUser(
 		return null;
 	}
 
-	// 3. Resolve user details, linked staff record, and roles in a single query
-	const dbUser = await db.query.user.findFirst({
-		where: eq(userTable.id, authSession.user.id),
-		columns: {
-			id: true,
-			email: true,
-			name: true,
-			status: true,
-			force_password_change: true,
-			is_superadmin: true,
-			branch_id: true,
-			warehouse_id: true,
-			locked_until: true,
-		},
-		with: {
-			staff: {
-				columns: {
-					id: true,
-					name: true,
-					staff_code: true,
-					branch_id: true,
-					role: true,
-				},
-			},
-			userRoles: {
-				columns: {
-					role_id: true,
-				},
-				with: {
-					role: {
-						columns: {
-							name: true,
-							permissions: true,
-						},
-					},
-				},
-			},
-		},
-	});
+	// 3. Resolve user details, linked staff record, and roles using flat SQL queries
+	// Avoiding nested lateral joins (json_build_array) which PgBouncer pooler rejects under high concurrency/pooling
+	let dbUser: any = null;
+	let linkedStaff: any = null;
+	let userRoleRows: { roleId: number; roleName: string; permissions: any }[] = [];
 
-	if (!dbUser) {
-		console.error("[auth-guard] dbUser not found or query failed.");
+	try {
+		const [userRow] = await db
+			.select({
+				id: userTable.id,
+				email: userTable.email,
+				name: userTable.name,
+				status: userTable.status,
+				force_password_change: userTable.force_password_change,
+				is_superadmin: userTable.is_superadmin,
+				branch_id: userTable.branch_id,
+				warehouse_id: userTable.warehouse_id,
+				locked_until: userTable.locked_until,
+				staff_id: userTable.staff_id,
+			})
+			.from(userTable)
+			.where(eq(userTable.id, authSession.user.id))
+			.limit(1);
+
+		if (!userRow) {
+			console.error("[auth-guard] dbUser not found for id:", authSession.user.id);
+			return null;
+		}
+		dbUser = userRow;
+
+		// Fetch linked staff record directly
+		if (dbUser.staff_id) {
+			const [staffRow] = await db
+				.select({
+					id: staffTable.id,
+					name: staffTable.name,
+					staff_code: staffTable.staff_code,
+					branch_id: staffTable.branch_id,
+					role: staffTable.role,
+				})
+				.from(staffTable)
+				.where(eq(staffTable.id, dbUser.staff_id))
+				.limit(1);
+			if (staffRow) {
+				linkedStaff = staffRow;
+			}
+		}
+
+		// Fetch user roles directly
+		const rows = await db
+			.select({
+				roleId: userRolesTable.role_id,
+				roleName: rolesTable.name,
+				permissions: rolesTable.permissions,
+			})
+			.from(userRolesTable)
+			.innerJoin(rolesTable, eq(userRolesTable.role_id, rolesTable.id))
+			.where(eq(userRolesTable.user_id, authSession.user.id));
+		userRoleRows = rows;
+	} catch (dbErr) {
+		console.error("[auth-guard] Error fetching user profile:", dbErr);
 		return null;
 	}
 
@@ -343,33 +362,39 @@ export async function getAuthUser(
 	}
 
 	// 5. Resolve Roles, Permissions, and Dashboard Route (Requirements 4, 5, 8)
-	let linkedStaff = dbUser.staff;
 	if (!linkedStaff && dbUser.email) {
 		const cleanEmail = dbUser.email.trim().toLowerCase();
-		const fallbackStaff = await db.query.staff.findFirst({
-			where: or(
-				eq(staffTable.email, dbUser.email),
-				eq(staffTable.email, cleanEmail),
-				sql`LOWER(TRIM(${staffTable.email})) = ${cleanEmail}`,
-			),
-			columns: {
-				id: true,
-				name: true,
-				staff_code: true,
-				branch_id: true,
-				role: true,
-			},
-		});
-		if (fallbackStaff) {
-			linkedStaff = fallbackStaff;
+		try {
+			const [fallbackStaff] = await db
+				.select({
+					id: staffTable.id,
+					name: staffTable.name,
+					staff_code: staffTable.staff_code,
+					branch_id: staffTable.branch_id,
+					role: staffTable.role,
+				})
+				.from(staffTable)
+				.where(
+					or(
+						eq(staffTable.email, dbUser.email),
+						eq(staffTable.email, cleanEmail),
+						sql`LOWER(TRIM(${staffTable.email})) = ${cleanEmail}`,
+					),
+				)
+				.limit(1);
+			if (fallbackStaff) {
+				linkedStaff = fallbackStaff;
+			}
+		} catch (err) {
+			console.warn("[auth-guard] Fallback staff lookup error:", err);
 		}
 	}
 
 	const rolesList =
-		(dbUser.userRoles || [])
-			.filter((ur) => ur && ur.role)
+		(userRoleRows || [])
+			.filter((ur) => ur && ur.roleName)
 			.map((ur) => {
-				const norm = normalizeRole(ur.role.name);
+				const norm = normalizeRole(ur.roleName);
 				return {
 					name: norm as RoleName,
 					permissions: getPermissionsForRole(norm as any) as string[],
