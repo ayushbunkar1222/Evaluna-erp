@@ -225,6 +225,20 @@ const nextConfig = {
 				],
 			},
 			{
+				// Cache static assets (logos, images, icons, manifest) on Vercel CDN
+				source: "/:file((?:logo|favicon|icon|manifest).*\\.(?:png|jpg|jpeg|svg|ico|json|webp))",
+				headers: [
+					{
+						key: "Cache-Control",
+						value: "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400",
+					},
+					{
+						key: "Vercel-CDN-Cache-Control",
+						value: "public, s-maxage=604800, stale-while-revalidate=86400",
+					},
+				],
+			},
+			{
 				// Cache our custom fonts for 1 year (immutable)
 				source: "/fonts/(.*)",
 				headers: [
