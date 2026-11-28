@@ -47,7 +47,8 @@ async function safeGetCategories(database: any) {
 		ramCategoriesCache = { data: cached, expiry: Date.now() + 60000 };
 		return cached;
 	} catch {
-		const categories = await database
+		const targetDb = database || db;
+		const categories = await targetDb
 			.select()
 			.from(productCategories)
 			.orderBy(productCategories.name);

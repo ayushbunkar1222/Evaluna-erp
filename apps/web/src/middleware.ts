@@ -313,9 +313,9 @@ export default async function middleware(request: NextRequest) {
 			delivery_manager: "/manager",
 			delivery_boy: "/driver",
 			customer: "/customer",
-			warehouse: "/warehouse",
-			warehouse_supervisor: "/warehouse",
-			"Warehouse Operations": "/warehouse",
+			warehouse: "/dashboard/warehouse",
+			warehouse_supervisor: "/dashboard/warehouse",
+			"Warehouse Operations": "/dashboard/warehouse",
 			procurement: "/procurement",
 			Procurement: "/procurement",
 		};
