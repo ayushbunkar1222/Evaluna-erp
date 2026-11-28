@@ -46,6 +46,7 @@ export default function TripLoadingDetailsPage({
 	const numericTripId = Number.parseInt(tripId, 10);
 	const router = useRouter();
 	const trpc = useTRPC();
+	const utils = trpc.useUtils();
 
 	const {
 		data: loadingData,
@@ -54,8 +55,7 @@ export default function TripLoadingDetailsPage({
 	} = trpc.loader.getTripLoadingDetails.useQuery(
 		{ tripId: numericTripId },
 		{
-			staleTime: 300000, refetchOnWindowFocus: false,
-		},
+			refetchOnWindowFocus: true, },
 	);
 
 	const startLoadingMutation = trpc.loader.startLoadingTrip.useMutation({
@@ -71,6 +71,13 @@ export default function TripLoadingDetailsPage({
 		onSuccess: () => {
 			toast.success(`✓ Trip #${numericTripId} loading completed successfully! Navigating to dashboard...`);
 			setIsCompleteModalOpen(false);
+			utils.loader.getDashboardStats.invalidate();
+			utils.loader.getLoadingQueue.invalidate();
+			utils.loader.getPackedOrdersQueue.invalidate();
+			utils.delivery.listAllTrips.invalidate();
+			utils.delivery.getRouteWaitingPool.invalidate();
+			utils.orders.list.invalidate();
+			refetch();
 			router.push("/loader");
 		},
 		onError: (err) => toast.error(err.message || "Failed to complete trip loading"),

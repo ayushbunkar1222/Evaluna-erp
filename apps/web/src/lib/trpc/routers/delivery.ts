@@ -1455,7 +1455,10 @@ ERROR TABLE: ${err.table}
 				}
 			}
 
-			return realRoutes.map((route) => {
+			// Track all orders claimed by defined routes
+			const claimedOrderIds = new Set<number>();
+
+			const definedRouteResults = realRoutes.map((route) => {
 				const routeCustIds = new Set(
 					route.stops.map((s) => s.customer_id).filter(Boolean),
 				);
@@ -1550,6 +1553,7 @@ ERROR TABLE: ${err.table}
 				).length;
 
 				for (const order of routeOrders) {
+					claimedOrderIds.add(order.id);
 					const cust = order.customer;
 					const custAddress = (cust?.address || "").trim().toLowerCase();
 					const custName = (cust?.name || "").trim().toLowerCase();
@@ -1642,6 +1646,82 @@ ERROR TABLE: ${err.table}
 					}),
 				};
 			});
+
+			// Catch-all: Any remaining active orders whose addresses or village stops didn't match any pre-configured route description
+			const unassignedOrders = allOrders.filter((o) => !claimedOrderIds.has(o.id));
+			if (unassignedOrders.length > 0) {
+				const unassignedVillageMap = new Map<string, any[]>();
+				for (const o of unassignedOrders) {
+					const cust = o.customer;
+					const vName = cust?.address ? cust.address.split(",")[0].trim() : "Direct / Unassigned";
+					if (!unassignedVillageMap.has(vName)) {
+						unassignedVillageMap.set(vName, []);
+					}
+					const isOrderReady =
+						o.status === "packed" ||
+						o.status === "ready_for_loading" ||
+						o.status === "ready_for_dispatch" ||
+						packedOrderIds.has(o.id);
+					unassignedVillageMap.get(vName)?.push({
+						id: o.id,
+						customerId: o.customer_id,
+						orderNumber: o.order_number || `ORD-${o.id}`,
+						customerName: cust?.name || "Customer",
+						status: isOrderReady ? "packed" : o.status,
+						createdAt: o.created_at,
+						isReady: isOrderReady,
+					});
+				}
+
+				const unassignedVillages = Array.from(unassignedVillageMap.entries()).map(
+					([villageName, ordersList]) => ({
+						name: villageName,
+						orderCount: ordersList.length,
+						orders: ordersList,
+					}),
+				);
+
+				const unassignedReadyCount = unassignedOrders.filter(
+					(o) =>
+						o.status === "packed" ||
+						o.status === "ready_for_loading" ||
+						o.status === "ready_for_dispatch" ||
+						packedOrderIds.has(o.id),
+				).length;
+
+				definedRouteResults.push({
+					routeId: 999999, // Virtual Route ID for Unassigned Pool
+					routeName: "OTHER VILLAGES & UNASSIGNED ORDERS",
+					description: "Orders waiting for dispatch whose village/address is not yet mapped to a fixed route",
+					waitingCount: unassignedOrders.length,
+					readyCount: unassignedReadyCount,
+					pickingCount: unassignedOrders.filter((o) => !packedOrderIds.has(o.id) && (o.status === "confirmed" || o.status === "processing" || o.status === "picking")).length,
+					packingCount: unassignedOrders.filter((o) => !packedOrderIds.has(o.id) && (o.status === "ready_for_packing" || o.status === "packing")).length,
+					villageCount: unassignedVillages.length,
+					villages: unassignedVillages,
+					latestOrderTime: unassignedOrders[0]?.created_at || null,
+					orders: unassignedOrders.map((o) => {
+						const isOrderReady =
+							o.status === "packed" ||
+							o.status === "ready_for_loading" ||
+							o.status === "ready_for_dispatch" ||
+							packedOrderIds.has(o.id);
+						return {
+							id: o.id,
+							orderNumber: o.order_number || `ORD-${o.id}`,
+							customerId: o.customer_id,
+							customerName: o.customer?.name || "Customer",
+							village: o.customer?.address ? o.customer.address.split(",")[0].trim() : "Stop",
+							status: isOrderReady ? "packed" : o.status,
+							createdAt: o.created_at,
+							isReady: isOrderReady,
+							isEligibleForTrip: true,
+						};
+					}),
+				});
+			}
+
+			return definedRouteResults;
 		}),
 
 	listAllTrips: roleProcedure(["admin", "manager"])

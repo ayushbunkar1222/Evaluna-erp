@@ -684,6 +684,67 @@ export const vanStockRouter = router({
 			});
 		}),
 
+	// ── 4b. Delete / Cancel Plan (Admin & Manager) ───────────────────────────
+	deletePlan: roleProcedure(["admin", "manager"])
+		.input(
+			z.object({
+				planId: z.union([z.number(), z.string()]).transform(Number),
+				reason: z.string().optional(),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			const db: any = ctx.db || defaultDb;
+			const actorName = ctx.user?.name || "Manager";
+
+			return await db.transaction(async (tx: any) => {
+				const plan = await tx.query.vanStockPlans.findFirst({
+					where: eq(vanStockPlans.id, input.planId),
+					with: { items: true },
+				});
+
+				if (!plan) {
+					throw new TRPCError({ code: "NOT_FOUND", message: "Plan not found." });
+				}
+
+				// Cannot delete or cancel if already dispatched or completed
+				if (["DISPATCHED", "COMPLETED", "RECONCILED"].includes(plan.status)) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message: `Cannot delete plan in '${plan.status}' status because stock has already left the warehouse.`,
+					});
+				}
+
+				const reason = input.reason?.trim() || "Plan deleted by manager";
+
+				// Audit before deletion or mark cancelled
+				await tx.insert(vanStockAudits).values({
+					plan_id: plan.id,
+					actor_id: ctx.user.id,
+					actor_name: actorName,
+					actor_role: ctx.user.role || "manager",
+					stage: "PLANNING",
+					action: "PLAN_CANCELLED_OR_DELETED",
+					previous_status: plan.status,
+					new_status: "CANCELLED",
+					revision: plan.revision + 1,
+					reason: reason,
+					notes: `Manager cancelled/deleted van stock plan #${plan.plan_code}: ${reason}`,
+				});
+
+				// Update plan status to CANCELLED so it is cleared from active verification/loading pipelines
+				await tx
+					.update(vanStockPlans)
+					.set({
+						status: "CANCELLED",
+						rejection_reason: reason,
+						rejection_stage: "MANAGER_VERIFICATION",
+					})
+					.where(eq(vanStockPlans.id, plan.id));
+
+				return { success: true, message: `Van Stock Plan ${plan.plan_code} has been cancelled.` };
+			});
+		}),
+
 	// ── 5. Start Picking (Picker) ────────────────────────────────────────────
 	startPicking: roleProcedure(["admin", "manager", "picker"])
 		.input(z.object({ planId: z.union([z.number(), z.string()]).transform(Number) }))
@@ -1041,7 +1102,9 @@ export const vanStockRouter = router({
 				});
 				if (!plan) throw new TRPCError({ code: "NOT_FOUND", message: "Plan not found." });
 
-				if (plan.status !== "PENDING_MANAGER_VERIFICATION") {
+				// Allow manager verification or re-routing for pending verification or already-rejected plans
+				const allowedStatuses = ["PENDING_MANAGER_VERIFICATION", "MANAGER_VERIFICATION_REJECTED"];
+				if (!allowedStatuses.includes(plan.status)) {
 					throw new TRPCError({
 						code: "BAD_REQUEST",
 						message: `Plan is in '${plan.status}' status, cannot perform manager verification.`,

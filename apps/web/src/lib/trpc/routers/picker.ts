@@ -124,6 +124,7 @@ export const pickerRouter = router({
 						)
 						.leftJoin(orders, eq(pickLists.order_id, orders.id))
 						.leftJoin(customers, eq(orders.customer_id, customers.id))
+						.where(and(sql`"pick_lists"."status" != 'cancelled'`, or(isNull(orders.status), sql`"orders"."status" != 'cancelled'`)))
 						.groupBy(
 							pickLists.id,
 							pickLists.order_id,
@@ -1141,6 +1142,7 @@ export const pickerRouter = router({
 			// Find earliest unassigned or pending pickList in queue
 			const pendingLists = await db.query.pickLists.findMany({
 				where: inArray(pickLists.status, ["pending", "unassigned"]),
+				with: { order: true },
 				orderBy: [pickLists.created_at],
 				limit: 10,
 			});
@@ -1149,7 +1151,11 @@ export const pickerRouter = router({
 				throw new Error("No pending pick tasks available in the queue.");
 			}
 
-			const nextTask = pendingLists[0];
+			const validPendingLists = pendingLists.filter((p: any) => !p.order || p.order.status !== "cancelled");
+			if (validPendingLists.length === 0) {
+				throw new Error("No pending pick tasks available in the queue.");
+			}
+			const nextTask = validPendingLists[0];
 
 			// Resolve current user staff ID
 			let staffId = Number(ctx.user.id) || 1;

@@ -6,10 +6,13 @@ import {
 	orderItems,
 	orders,
 	customers,
+	packages,
+	packLists,
 	paymentMethods,
 	pendingSync,
 	pickListItems,
 	pickLists,
+	pickingExceptions,
 	products,
 	productSlabPricing,
 	staff,
@@ -290,9 +293,36 @@ export const posRouter = router({
 					await tx
 						.delete(orderItems)
 						.where(eq(orderItems.order_id, input.existingOrderId));
-					await tx
-						.delete(pickLists)
+
+					// Clean up any dependent pickLists relations first to prevent foreign key constraint violations
+					const existingPickLists = await tx
+						.select({ id: pickLists.id })
+						.from(pickLists)
 						.where(eq(pickLists.order_id, input.existingOrderId));
+
+					if (existingPickLists.length > 0) {
+						const plIds = existingPickLists.map((p: any) => p.id);
+						await tx
+							.delete(pickingExceptions)
+							.where(inArray(pickingExceptions.pick_list_id, plIds));
+						await tx
+							.delete(pickListItems)
+							.where(inArray(pickListItems.pick_list_id, plIds));
+						await tx
+							.delete(packLists)
+							.where(inArray(packLists.pick_list_id, plIds));
+						await tx
+							.update(packages)
+							.set({ pick_list_id: null })
+							.where(inArray(packages.pick_list_id, plIds));
+						await tx
+							.delete(pickLists)
+							.where(inArray(pickLists.id, plIds));
+					} else {
+						await tx
+							.delete(pickLists)
+							.where(eq(pickLists.order_id, input.existingOrderId));
+					}
 
 					const [updated] = await tx
 						.update(orders)

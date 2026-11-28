@@ -16,6 +16,7 @@ import {
 	FileText,
 	Info,
 	User,
+	Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -59,6 +60,9 @@ export default function VanVerificationPage() {
 	const [managerNotes, setManagerNotes] = useState<string>("");
 	const [rejectionReason, setRejectionReason] = useState<string>("");
 	const [showRejectModal, setShowRejectModal] = useState<boolean>(false);
+	const [showDeleteModal, setShowDeleteModal] = useState<boolean>(false);
+	const [deletePlanId, setDeletePlanId] = useState<string | null>(null);
+	const [deleteReason, setDeleteReason] = useState<string>("");
 	const [rejectActionType, setRejectActionType] = useState<"REJECT" | "SEND_BACK_PICKER" | "SEND_BACK_PACKER">("REJECT");
 	const [activeItems, setActiveItems] = useState<VerifyRowState[]>([]);
 
@@ -75,6 +79,20 @@ export default function VanVerificationPage() {
 	);
 
 	// Mutations
+	const deletePlanMutation = trpc.vanStock.deletePlan.useMutation({
+		onSuccess: (data) => {
+			toast.success(data.message || "Van stock plan deleted successfully");
+			setShowDeleteModal(false);
+			setDeletePlanId(null);
+			setDeleteReason("");
+			if (selectedPlanId === deletePlanId) {
+				setSelectedPlanId(null);
+			}
+			utils.vanStock.listPlans.invalidate();
+		},
+		onError: (err) => toast.error(err.message || "Failed to delete stock plan"),
+	});
+
 	const verifyPackingMutation = trpc.vanStock.verifyPacking.useMutation({
 		onSuccess: (data) => {
 			toast.success(
@@ -194,6 +212,14 @@ export default function VanVerificationPage() {
 		});
 	};
 
+	const handleDeleteSubmit = () => {
+		if (!deletePlanId) return;
+		deletePlanMutation.mutate({
+			planId: Number(deletePlanId),
+			reason: deleteReason.trim() || undefined,
+		});
+	};
+
 	// Safely normalize plans
 	const allPlans = Array.isArray(plansData) ? plansData : (plansData?.items || []);
 
@@ -245,9 +271,24 @@ export default function VanVerificationPage() {
 											<span className="font-mono font-bold text-xs text-primary">
 												{plan.planCode || plan.planNumber}
 											</span>
-											<Badge className="bg-blue-600 hover:bg-blue-700">
-												Ready for Review
-											</Badge>
+											<div className="flex items-center gap-1.5">
+												<Badge className={plan.status === "MANAGER_VERIFICATION_REJECTED" ? "bg-amber-600 hover:bg-amber-700" : "bg-blue-600 hover:bg-blue-700"}>
+													{plan.status === "MANAGER_VERIFICATION_REJECTED" ? "Rejected / In Review" : "Ready for Review"}
+												</Badge>
+												<Button
+													size="icon"
+													variant="ghost"
+													className="h-6 w-6 text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+													title="Delete / Cancel Plan"
+													onClick={(e) => {
+														e.stopPropagation();
+														setDeletePlanId(String(plan.id));
+														setShowDeleteModal(true);
+													}}
+												>
+													<Trash2 className="h-3.5 w-3.5" />
+												</Button>
+											</div>
 										</div>
 										<CardTitle className="text-sm font-semibold flex items-center gap-1.5 mt-1">
 											<Truck className="h-3.5 w-3.5 text-muted-foreground" />
@@ -470,6 +511,19 @@ export default function VanVerificationPage() {
 							>
 								Reject Manifest
 							</Button>
+							<Button
+								variant="outline"
+								onClick={() => {
+									if (selectedPlanId) {
+										setDeletePlanId(selectedPlanId);
+										setShowDeleteModal(true);
+									}
+								}}
+								className="text-xs text-rose-700 border-rose-300 hover:bg-rose-100 flex items-center gap-1"
+							>
+								<Trash2 className="h-3.5 w-3.5" />
+								Delete Plan
+							</Button>
 						</div>
 
 						<div className="flex items-center gap-2">
@@ -535,6 +589,55 @@ export default function VanVerificationPage() {
 							className="text-xs"
 						>
 							Confirm Action
+						</Button>
+					</div>
+				</DialogContent>
+			</Dialog>
+
+			{/* Delete / Cancel Plan Confirmation Modal */}
+			<Dialog open={showDeleteModal} onOpenChange={setShowDeleteModal}>
+				<DialogContent className="max-w-md p-6">
+					<DialogHeader>
+						<DialogTitle className="text-base font-bold text-rose-600 flex items-center gap-2">
+							<Trash2 className="h-4 w-4" />
+							Delete Stock Plan
+						</DialogTitle>
+						<DialogDescription className="text-xs">
+							Are you sure you want to delete and cancel this stock plan? Any allocated items will be released back to warehouse stock.
+						</DialogDescription>
+					</DialogHeader>
+
+					<div className="space-y-4 my-2">
+						<label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
+							Cancellation Reason (Optional)
+						</label>
+						<textarea
+							rows={3}
+							value={deleteReason}
+							onChange={(e) => setDeleteReason(e.target.value)}
+							placeholder="Enter reason for deleting plan (e.g. Duplicate entry, vehicle breakdown, route cancelled...)"
+							className="w-full text-xs rounded-md border border-input p-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+						/>
+					</div>
+
+					<div className="flex justify-end gap-2 pt-2 border-t">
+						<Button
+							variant="outline"
+							size="sm"
+							onClick={() => setShowDeleteModal(false)}
+							className="text-xs"
+						>
+							Cancel
+						</Button>
+						<Button
+							variant="destructive"
+							size="sm"
+							onClick={handleDeleteSubmit}
+							disabled={deletePlanMutation.isPending}
+							className="text-xs flex items-center gap-1.5"
+						>
+							<Trash2 className="h-3.5 w-3.5" />
+							{deletePlanMutation.isPending ? "Deleting..." : "Delete Plan"}
 						</Button>
 					</div>
 				</DialogContent>

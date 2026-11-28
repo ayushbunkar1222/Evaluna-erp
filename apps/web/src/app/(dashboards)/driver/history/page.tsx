@@ -766,6 +766,40 @@ export default function DriverHistoryPage() {
 																					₹{stopFinalTotal.toFixed(2).replace(/\.00$/, "")}
 																				</TableCell>
 																			</TableRow>
+																			{Number(st.outstandingAmount || 0) > 0 && (
+																				<TableRow className="bg-amber-500/15 font-medium text-amber-900 dark:text-amber-200 border-t border-amber-500/30">
+																					<TableCell colSpan={3} className="text-right text-xs">
+																						<span className="font-bold text-amber-800 dark:text-amber-300">
+																							⚠️ Short Payment / Outstanding (बकाया):
+																						</span>
+																						{st.paymentDifferenceReason && (
+																							<span className="ml-1 text-[11px] text-muted-foreground">
+																								({st.paymentDifferenceReason}) — Carried forward to next invoice
+																							</span>
+																						)}
+																					</TableCell>
+																					<TableCell className="text-right font-mono font-bold text-amber-700 dark:text-amber-300 text-xs">
+																						₹{Number(st.outstandingAmount).toFixed(2)} Pending
+																					</TableCell>
+																				</TableRow>
+																			)}
+																			{Number(st.advanceAmount || 0) > 0 && (
+																				<TableRow className="bg-blue-500/15 font-medium text-blue-900 dark:text-blue-200 border-t border-blue-500/30">
+																					<TableCell colSpan={3} className="text-right text-xs">
+																						<span className="font-bold text-blue-800 dark:text-blue-300">
+																							💰 Extra Payment / Advance Credit (अग्रिम जमा):
+																						</span>
+																						{st.paymentDifferenceReason && (
+																							<span className="ml-1 text-[11px] text-muted-foreground">
+																								({st.paymentDifferenceReason}) — Credited to next invoice
+																							</span>
+																						)}
+																					</TableCell>
+																					<TableCell className="text-right font-mono font-bold text-blue-700 dark:text-blue-300 text-xs">
+																						+ ₹{Number(st.advanceAmount).toFixed(2)} Advance
+																					</TableCell>
+																				</TableRow>
+																			)}
 																		</>
 																	)}
 																</TableBody>

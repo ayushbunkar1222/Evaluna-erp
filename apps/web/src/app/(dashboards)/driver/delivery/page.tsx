@@ -238,6 +238,8 @@ export default function DriverLiveDeliveryPage() {
 			);
 			setBillModalOpen(true);
 			refetch();
+			trpc.driver.getDeliveryHistory.invalidate();
+			trpc.orders.list.invalidate();
 		},
 		onError: (err) => {
 			toast.error(err.message || "Failed to submit delivery handover.");

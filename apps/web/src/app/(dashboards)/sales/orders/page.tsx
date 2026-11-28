@@ -424,6 +424,9 @@ export default function OrdersPage() {
 			utils.products.invalidate();
 			utils.warehouse.invalidate();
 			utils.dashboard.invalidate();
+			utils.picker.invalidate();
+			utils.delivery.invalidate();
+			utils.finance.invalidate();
 			toast.success(
 				locale === "hi"
 					? `ऑर्डर ORD-${deleteId} सफलतापूर्वक निरस्त किया गया और स्टॉक इन्वेंट्री में तुरंत वापस जोड़ दिया गया.`

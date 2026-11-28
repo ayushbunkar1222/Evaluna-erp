@@ -178,7 +178,6 @@ export default function ReportsPage() {
 			refetchOnWindowFocus: false,
 		},
 	);
-	});
 
 	// Handle both structure formats safely for backward compatibility
 	const isMultiTier = Boolean(

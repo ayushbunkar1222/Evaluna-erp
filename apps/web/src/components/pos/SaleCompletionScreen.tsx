@@ -61,6 +61,8 @@ interface CompletedOrder {
 	village?: string;
 	finance_status?: string;
 	couponCode?: string;
+	previous_balance_adjustment?: number | string;
+	adjustment_details?: any[];
 }
 
 const formatQty = (qty: number | string | undefined | null): string => {
@@ -216,10 +218,13 @@ export function calculateBillTotals(order: Partial<CompletedOrder>) {
 				? rawOrderSubtotal
 				: Math.max(0, rawOrderTotal + orderDiscount - orderOtherCharges);
 
-	// Ensure net total is mathematically: Subtotal - Discount + OtherCharges
+	const prevAdjustment = Number((order as any).previous_balance_adjustment || 0);
+	const adjustments: any[] = (order as any).adjustment_details || [];
+
+	// Ensure net total is mathematically: Subtotal - Discount + OtherCharges + PrevAdjustment
 	const calculatedNet = Math.max(
 		0,
-		orderSubtotal - orderDiscount + orderOtherCharges,
+		orderSubtotal - orderDiscount + orderOtherCharges + prevAdjustment,
 	);
 	const orderTotal =
 		rawOrderTotal > 0 && Math.abs(rawOrderTotal - calculatedNet) < 0.01
@@ -240,6 +245,8 @@ export function calculateBillTotals(order: Partial<CompletedOrder>) {
 		orderSubtotal,
 		orderDiscount,
 		orderOtherCharges,
+		prevAdjustment,
+		adjustments,
 		orderTotal,
 		totalPaid,
 		change,
@@ -266,6 +273,8 @@ export function SaleCompletionScreen({
 		orderSubtotal,
 		orderDiscount,
 		orderOtherCharges,
+		prevAdjustment,
+		adjustments,
 		orderTotal,
 		totalPaid,
 		change,
@@ -1689,6 +1698,34 @@ export function SaleCompletionScreen({
 															<span>+ ₹{orderOtherCharges.toFixed(2)}</span>
 														</div>
 													)}
+													{adjustments && adjustments.length > 0 && (
+														<div className="space-y-1 py-1 border-t border-dashed border-slate-300 print:border-black">
+															{adjustments.map((adj: any, idx: number) => {
+																const isOutstanding = adj.type === "outstanding";
+																return (
+																	<div
+																		key={idx}
+																		className={`flex justify-between font-semibold ${
+																			isOutstanding
+																				? "text-amber-800 print:text-black"
+																				: "text-blue-800 print:text-black"
+																		}`}
+																	>
+																		<span>
+																			{isOutstanding
+																				? `Prev Outstanding${adj.originalInvoiceId ? ` (#INV-${adj.originalInvoiceId})` : ""}`
+																				: `Prev Advance Credit${adj.originalInvoiceId ? ` (#INV-${adj.originalInvoiceId})` : ""}`}
+																		</span>
+																		<span className="font-mono">
+																			{isOutstanding
+																				? `+ ₹${Number(adj.amountApplied || adj.amount).toFixed(2)}`
+																				: `- ₹${Number(adj.amountApplied || adj.amount).toFixed(2)}`}
+																		</span>
+																	</div>
+																);
+															})}
+														</div>
+													)}
 													{roundOff !== 0 && (
 														<div className="flex justify-between text-slate-500 print:text-black">
 															<span>Round-off</span>
@@ -1877,6 +1914,27 @@ export function SaleCompletionScreen({
 															:
 														</span>
 														<span>+Rs.{orderOtherCharges.toFixed(2)}</span>
+													</div>
+												)}
+												{adjustments && adjustments.length > 0 && (
+													<div className="space-y-1 py-1 border-t border-dashed border-slate-900">
+														{adjustments.map((adj: any, idx: number) => {
+															const isOutstanding = adj.type === "outstanding";
+															return (
+																<div key={idx} className="flex justify-between font-semibold">
+																	<span>
+																		{isOutstanding
+																			? `PREV DUE${adj.originalInvoiceId ? ` (#${adj.originalInvoiceId})` : ""}:`
+																			: `PREV ADV${adj.originalInvoiceId ? ` (#${adj.originalInvoiceId})` : ""}:`}
+																	</span>
+																	<span className="font-mono">
+																		{isOutstanding
+																			? `+Rs.${Number(adj.amountApplied || adj.amount).toFixed(2)}`
+																			: `-Rs.${Number(adj.amountApplied || adj.amount).toFixed(2)}`}
+																	</span>
+																</div>
+															);
+														})}
 													</div>
 												)}
 												{roundOff !== 0 && (

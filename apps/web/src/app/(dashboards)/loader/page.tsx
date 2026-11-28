@@ -60,16 +60,14 @@ export default function LoaderDashboard() {
 		isLoading: isLoadingStats,
 		refetch: refetchStats,
 	} = trpc.loader.getDashboardStats.useQuery(undefined, {
-		staleTime: 300000, refetchOnWindowFocus: false,
-	});
+		refetchOnWindowFocus: true, });
 
 	const {
 		data: loadingQueue = [],
 		isLoading: isLoadingQueue,
 		refetch: refetchQueue,
 	} = trpc.loader.getLoadingQueue.useQuery(undefined, {
-		staleTime: 300000, refetchOnWindowFocus: false,
-	});
+		refetchOnWindowFocus: true, });
 
 	const {
 		data: packedOrders = [],
@@ -77,7 +75,7 @@ export default function LoaderDashboard() {
 		refetch: refetchPackedOrders,
 	} = trpc.loader.getPackedOrdersQueue.useQuery(
 		{ search: orderSearch, status: orderStatusFilter },
-		{ staleTime: 300000, },
+		{ },
 	);
 
 	const markLoadedMutation = trpc.loader.markDirectOrderLoaded.useMutation({
@@ -549,10 +547,10 @@ export default function LoaderDashboard() {
 										<div className="mt-4 pt-2 pl-2">
 											<Link href={`/loader/loading/${trip.tripId}`}>
 												<Button
-													className="w-full bg-primary font-semibold text-primary-foreground hover:bg-primary/90 text-xs"
+													className={`w-full font-semibold text-xs ${trip.status === "loaded" ? "bg-emerald-600 hover:bg-emerald-700 text-white" : "bg-primary font-semibold text-primary-foreground hover:bg-primary/90"}`}
 													size="sm"
 												>
-													{trip.status === "loading" ? "Continue Loading" : "Start Loading"}
+													{trip.status === "loaded" ? "Loading Completed ✓" : trip.status === "loading" ? "Continue Loading" : "Start Loading"}
 													<ArrowRightIcon className="ml-1.5 h-3.5 w-3.5" />
 												</Button>
 											</Link>
