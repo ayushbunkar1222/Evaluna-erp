@@ -518,7 +518,27 @@ export const DASHBOARD_ROUTE_PERMISSIONS: Array<{
 	{ path: "/manager", allowedRoles: ["super_admin", "admin", "manager"] },
 	{ path: "/executive", allowedRoles: ["super_admin", "admin", "manager"] },
 	{ path: "/route-manager", allowedRoles: ["super_admin", "admin", "manager"] },
-	{ path: "/staff", allowedRoles: ["super_admin", "admin", "manager", "hr"] },
+	{
+		path: "/staff",
+		allowedRoles: [
+			"super_admin",
+			"admin",
+			"manager",
+			"hr",
+			"sales_person",
+			"sales",
+			"warehouse_supervisor",
+			"driver",
+			"picker",
+			"packer",
+			"loader",
+			"putter",
+			"procurement",
+			"auditor",
+			"finance",
+			"marketing",
+		],
+	},
 
 	// Auditor
 	{ path: "/auditor", allowedRoles: ["super_admin", "admin", "auditor"] },

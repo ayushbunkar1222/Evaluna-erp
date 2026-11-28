@@ -357,6 +357,38 @@ export default async function middleware(request: NextRequest) {
 				role: userRole,
 				attemptedPath: pathname,
 			});
+
+			// If user is logged in with a recognized role and tried to access another dashboard (e.g. salesperson clicking /customer),
+			// redirect them gracefully to their own canonical dashboard rather than a dead-end 403 screen.
+			const roleDashboardMap: Record<string, string> = {
+				super_admin: "/superadmin",
+				superadmin: "/superadmin",
+				admin: "/admin",
+				manager: "/manager",
+				auditor: "/auditor",
+				hr: "/hr",
+				finance: "/finance",
+				marketing: "/marketing",
+				putter: "/putter",
+				picker: "/picker",
+				packer: "/packer",
+				loader: "/loader",
+				driver: "/driver",
+				sales_person: "/sales",
+				customer: "/customer",
+				warehouse: "/dashboard/warehouse",
+				warehouse_supervisor: "/dashboard/warehouse",
+				procurement: "/procurement",
+			};
+
+			const canonicalPath = roleDashboardMap[userRole];
+			if (canonicalPath && canonicalPath !== pathname) {
+				const url = request.nextUrl.clone();
+				url.pathname = canonicalPath;
+				url.search = "";
+				return NextResponse.redirect(url);
+			}
+
 			const url = request.nextUrl.clone();
 			url.pathname = "/error/403";
 			url.searchParams.set("from", pathname);
