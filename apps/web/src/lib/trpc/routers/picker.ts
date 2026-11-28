@@ -755,10 +755,10 @@ export const pickerRouter = router({
 				const targetDateCol = sql`COALESCE(${pickLists.completed_at}, ${pickLists.created_at})`;
 
 				if (fromDate) {
-					conditions.push(gte(targetDateCol, fromDate));
+					conditions.push(sql`${targetDateCol} >= ${fromDate.toISOString()}`);
 				}
 				if (toDate) {
-					conditions.push(lte(targetDateCol, toDate));
+					conditions.push(sql`${targetDateCol} <= ${toDate.toISOString()}`);
 				}
 
 				const rawLists = await db

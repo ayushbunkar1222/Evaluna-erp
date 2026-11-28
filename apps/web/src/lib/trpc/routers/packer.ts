@@ -650,10 +650,10 @@ export const packerRouter = router({
 			const targetDateCol = sql`COALESCE(${packages.packed_at}, ${packages.created_at})`;
 
 			if (fromDate) {
-				conditions.push(gte(targetDateCol, fromDate));
+				conditions.push(sql`${targetDateCol} >= ${fromDate.toISOString()}`);
 			}
 			if (toDate) {
-				conditions.push(lte(targetDateCol, toDate));
+				conditions.push(sql`${targetDateCol} <= ${toDate.toISOString()}`);
 			}
 
 			const whereClause =
