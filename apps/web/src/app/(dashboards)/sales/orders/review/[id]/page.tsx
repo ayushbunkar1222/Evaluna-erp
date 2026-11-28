@@ -77,6 +77,10 @@ export default function CustomerOrderReviewPage() {
 	);
 	const { data: catalog } = trpc.products.list.useQuery();
 	const { data: routes } = trpc.delivery.listRoutes.useQuery({});
+	const { data: customerBalance } = trpc.customers.getFinancialBalance.useQuery(
+		{ customerId: order?.customer?.id ?? 0 },
+		{ enabled: !!order?.customer?.id },
+	);
 
 	const [lines, setLines] = useState<Line[]>([]);
 	const [discount, setDiscount] = useState(0);
@@ -150,7 +154,70 @@ export default function CustomerOrderReviewPage() {
 		() => lines.reduce((a, l) => a + l.price * l.quantity, 0),
 		[lines],
 	);
-	const total = Math.max(0, subtotal - discount);
+	const baseOrderTotal = Math.max(0, subtotal - discount);
+
+	// Compute transparent FIFO previous balance adjustments
+	const projectedAdjustments = useMemo(() => {
+		if (
+			!customerBalance?.openLedgerEntries ||
+			customerBalance.openLedgerEntries.length === 0
+		) {
+			return {
+				adjustments: [],
+				netAdjustment: 0,
+				payableTotal: baseOrderTotal,
+			};
+		}
+
+		let netAdjustment = 0;
+		let currentPayable = baseOrderTotal;
+		const adjustments: Array<{
+			id: number;
+			originalInvoiceId: number | null;
+			type: "outstanding" | "advance";
+			amount: number;
+			reason: string | null;
+		}> = [];
+
+		for (const entry of customerBalance.openLedgerEntries) {
+			const rem = Number(entry.remaining_amount ?? entry.amount ?? 0);
+			if (rem <= 0) continue;
+
+			if (entry.balance_type === "outstanding" || entry.type === "debit") {
+				netAdjustment += rem;
+				currentPayable += rem;
+				adjustments.push({
+					id: entry.id,
+					originalInvoiceId:
+						entry.original_invoice_id ?? entry.reference_id ?? null,
+					type: "outstanding",
+					amount: rem,
+					reason: entry.reason ?? "Previous unpaid balance",
+				});
+			} else if (entry.balance_type === "advance" || entry.type === "credit") {
+				if (currentPayable <= 0) continue;
+				const deduct = Math.min(currentPayable, rem);
+				netAdjustment -= deduct;
+				currentPayable -= deduct;
+				adjustments.push({
+					id: entry.id,
+					originalInvoiceId:
+						entry.original_invoice_id ?? entry.reference_id ?? null,
+					type: "advance",
+					amount: deduct,
+					reason: entry.reason ?? "Customer advance credit",
+				});
+			}
+		}
+
+		return {
+			adjustments,
+			netAdjustment,
+			payableTotal: currentPayable,
+		};
+	}, [customerBalance, baseOrderTotal]);
+
+	const total = projectedAdjustments.payableTotal;
 	const locked = order?.locked || order?.status === "confirmed";
 
 	const setLine = (pid: number, patch: Partial<Line>) =>
@@ -291,7 +358,7 @@ export default function CustomerOrderReviewPage() {
 
 			// Populate CompletedOrder for the bill invoice screen
 			const sub = lines.reduce((a, l) => a + l.price * l.quantity, 0);
-			const tot = Math.max(0, sub - discount);
+			const tot = projectedAdjustments.payableTotal;
 			setCompletedOrder({
 				id: id,
 				createdAt: new Date().toISOString(),
@@ -306,6 +373,8 @@ export default function CustomerOrderReviewPage() {
 					(order as any)?.discountReason ||
 					undefined,
 				total: tot,
+				previous_balance_adjustment: projectedAdjustments.netAdjustment,
+				adjustment_details: projectedAdjustments.adjustments,
 				items: lines.map((l: any) => ({
 					id: l.productId,
 					name: l.name || l.productName || "Product",
@@ -879,7 +948,7 @@ export default function CustomerOrderReviewPage() {
 				<Card className="border-border/50">
 					<CardContent className="space-y-3 p-4 text-sm">
 						<div className="flex justify-between font-medium">
-							<span className="text-muted-foreground">Subtotal</span>
+							<span className="text-muted-foreground">Products Subtotal</span>
 							<span>
 								₹
 								{subtotal.toLocaleString("en-IN", {
@@ -904,8 +973,45 @@ export default function CustomerOrderReviewPage() {
 							/>
 						</div>
 
+						{/* Previous Invoice Adjustments (FIFO Carry-Forward) */}
+						{projectedAdjustments.adjustments.length > 0 && (
+							<div className="space-y-1.5 border-t border-dashed border-border/80 pt-2 text-xs">
+								<div className="font-semibold text-foreground text-[11px] uppercase tracking-wider">
+									Previous Invoice Adjustments
+								</div>
+								{projectedAdjustments.adjustments.map((adj, idx) => (
+									<div
+										key={idx}
+										className={`flex justify-between items-center rounded p-1.5 ${
+											adj.type === "outstanding"
+												? "bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/20"
+												: "bg-blue-500/10 text-blue-800 dark:text-blue-300 border border-blue-500/20"
+										}`}
+									>
+										<div>
+											<span className="font-medium">
+												{adj.type === "outstanding"
+													? `Outstanding Balance${adj.originalInvoiceId ? ` (#INV-${adj.originalInvoiceId})` : ""}`
+													: `Advance Credit${adj.originalInvoiceId ? ` (#INV-${adj.originalInvoiceId})` : ""}`}
+											</span>
+											{adj.reason && (
+												<span className="block text-[10px] opacity-80">
+													Reason: {adj.reason}
+												</span>
+											)}
+										</div>
+										<span className="font-bold font-mono">
+											{adj.type === "outstanding"
+												? `+ ₹${adj.amount.toFixed(2)}`
+												: `- ₹${adj.amount.toFixed(2)}`}
+										</span>
+									</div>
+								))}
+							</div>
+						)}
+
 						<div className="flex justify-between border-border/40 border-t pt-2 font-bold text-base text-foreground">
-							<span>Final Total</span>
+							<span>Final Payable Total</span>
 							<span className="font-mono text-lg text-primary">
 								₹
 								{total.toLocaleString("en-IN", {
@@ -1105,9 +1211,38 @@ export default function CustomerOrderReviewPage() {
 								<span>Line Items:</span>
 								<span className="font-semibold">{lines.length} items</span>
 							</div>
+							<div className="flex justify-between">
+								<span>Products Subtotal:</span>
+								<span className="font-mono font-medium">₹{subtotal.toFixed(2)}</span>
+							</div>
+							{discount > 0 && (
+								<div className="flex justify-between text-emerald-600">
+									<span>Discount:</span>
+									<span className="font-mono">-₹{discount.toFixed(2)}</span>
+								</div>
+							)}
+							{projectedAdjustments.adjustments.map((adj, i) => (
+								<div
+									key={i}
+									className={`flex justify-between ${
+										adj.type === "outstanding" ? "text-amber-600" : "text-blue-600"
+									}`}
+								>
+									<span>
+										{adj.type === "outstanding"
+											? `Previous Outstanding${adj.originalInvoiceId ? ` (#INV-${adj.originalInvoiceId})` : ""}:`
+											: `Advance Credit${adj.originalInvoiceId ? ` (#INV-${adj.originalInvoiceId})` : ""}:`}
+									</span>
+									<span className="font-mono font-bold">
+										{adj.type === "outstanding"
+											? `+₹${adj.amount.toFixed(2)}`
+											: `-₹${adj.amount.toFixed(2)}`}
+									</span>
+								</div>
+							))}
 							<div className="flex justify-between border-border/40 border-t pt-1 font-bold text-foreground text-sm">
-								<span>Total Bill Amount:</span>
-								<span className="font-mono text-emerald-600">
+								<span>Total Payable Bill Amount:</span>
+								<span className="font-mono text-emerald-600 text-base">
 									₹
 									{total.toLocaleString("en-IN", {
 										minimumFractionDigits: 2,

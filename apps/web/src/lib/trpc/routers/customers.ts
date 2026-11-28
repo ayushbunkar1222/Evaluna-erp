@@ -505,4 +505,72 @@ export const customersRouter = router({
 
 			return { email: targetEmail, linked: false, temporaryPassword };
 		}),
+
+	/**
+	 * Get customer financial balance, active outstanding balances and advance credits (FIFO)
+	 * for transparent invoice adjustment and carry-forward.
+	 */
+	getFinancialBalance: roleProcedure(["admin", "manager", "auditor", "sales_person", "biller", "driver"])
+		.input(z.object({ customerId: z.coerce.number() }))
+		.query(async ({ input }) => {
+			const customer = await db.query.customers.findFirst({
+				where: eq(customers.id, input.customerId),
+			});
+			if (!customer) {
+				return {
+					customerId: input.customerId,
+					customerName: "Unknown",
+					totalOutstanding: 0,
+					totalAdvance: 0,
+					netBalance: 0,
+					openLedgerEntries: [],
+				};
+			}
+
+			// Fetch open ledger entries for this customer
+			const entries = await db
+				.select()
+				.from(customerLedger)
+				.where(
+					and(
+						eq(customerLedger.customer_id, input.customerId),
+						eq(customerLedger.status, "open"),
+					),
+				)
+				.orderBy(customerLedger.created_at); // FIFO order
+
+			let totalOutstanding = 0;
+			let totalAdvance = 0;
+
+			const openLedgerEntries = entries.map((e) => {
+				const rem = Number.parseFloat(e.remaining_amount || e.amount || "0");
+				const isShort = e.balance_type === "outstanding" || e.type === "outstanding";
+				if (isShort) {
+					totalOutstanding += rem;
+				} else {
+					totalAdvance += rem;
+				}
+				return {
+					id: e.id,
+					type: isShort ? "outstanding" : "advance",
+					originalAmount: Number.parseFloat(e.amount || "0"),
+					remainingAmount: rem,
+					reason: e.reason,
+					originalInvoiceId: e.original_invoice_id || e.reference_id,
+					createdAt: e.created_at,
+				};
+			});
+
+			// Net balance: positive = customer owes money (outstanding), negative = advance credit
+			const netBalance = Math.round((totalOutstanding - totalAdvance) * 100) / 100;
+
+			return {
+				customerId: customer.id,
+				customerName: customer.name,
+				totalOutstanding: Math.round(totalOutstanding * 100) / 100,
+				totalAdvance: Math.round(totalAdvance * 100) / 100,
+				netBalance,
+				openLedgerEntries,
+			};
+		}),
 });

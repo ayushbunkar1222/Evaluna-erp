@@ -153,7 +153,9 @@ export default function FinanceExpensesPage() {
 				endDate: reportEndDate,
 			},
 			{
-				staleTime: 1000 * 30, // 30 seconds
+				staleTime: 5 * 60 * 1000, // 5 minutes cache to avoid CPU spike on re-renders
+				gcTime: 10 * 60 * 1000,
+				refetchOnWindowFocus: false,
 			},
 		);
 

@@ -148,21 +148,36 @@ export default function ReportsPage() {
 		data: salesStrategyReport,
 		isLoading: isSalesLoading,
 		refetch: refetchSales,
-	} = trpc.reports.getDayWiseSalesMarginReport.useQuery({
-		startDate: startDate || undefined,
-		endDate: endDate || undefined,
-	});
+	} = trpc.reports.getDayWiseSalesMarginReport.useQuery(
+		{
+			startDate: startDate || undefined,
+			endDate: endDate || undefined,
+		},
+		{
+			staleTime: 5 * 60 * 1000, // 5 min cache: avoids re-executing heavy aggregations on tab toggle
+			gcTime: 10 * 60 * 1000,
+			refetchOnWindowFocus: false,
+		},
+	);
 
 	const {
 		data: reportResponse,
 		isLoading,
 		isRefetching,
 		refetch,
-	} = trpc.manager.getPerformance.useQuery({
-		startDate: startDate || undefined,
-		endDate: endDate || undefined,
-		team: selectedTeam !== "all" ? selectedTeam : undefined,
-		search: searchQuery.trim() || undefined,
+	} = trpc.manager.getPerformance.useQuery(
+		{
+			startDate: startDate || undefined,
+			endDate: endDate || undefined,
+			team: selectedTeam !== "all" ? selectedTeam : undefined,
+			search: searchQuery.trim() || undefined,
+		},
+		{
+			staleTime: 5 * 60 * 1000, // 5 min cache
+			gcTime: 10 * 60 * 1000,
+			refetchOnWindowFocus: false,
+		},
+	);
 	});
 
 	// Handle both structure formats safely for backward compatibility

@@ -76,8 +76,17 @@ export function WaitingForVerificationModal({
 		// Initial immediate check
 		checkStatus();
 
-		// Poll every 2.5 seconds
-		const pollInterval = setInterval(checkStatus, 2500);
+		// Poll every 6 seconds and auto-stop after 2 minutes to save compute
+		let pollCount = 0;
+		const maxPolls = 20; // 20 * 6s = 120s (2 minutes)
+		const pollInterval = setInterval(() => {
+			pollCount++;
+			if (pollCount > maxPolls) {
+				clearInterval(pollInterval);
+				return;
+			}
+			checkStatus();
+		}, 6000);
 		return () => {
 			isMounted = false;
 			clearInterval(pollInterval);

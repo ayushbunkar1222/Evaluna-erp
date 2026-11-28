@@ -224,6 +224,11 @@ export const orders = pgTable(
 		),
 		finance_verified_at: timestamp("finance_verified_at"),
 		finance_notes: text("finance_notes"),
+		previous_balance_adjustment: decimal("previous_balance_adjustment", {
+			precision: 12,
+			scale: 2,
+		}).default("0"),
+		adjustment_details: jsonb("adjustment_details"),
 		created_at: timestamp("created_at").defaultNow(),
 	},
 	(table) => ({
@@ -1994,16 +1999,22 @@ export const balanceSnapshots = pgTable("balance_snapshots", {
 	created_at: timestamp("created_at").defaultNow(),
 });
 
-// ── Customer Ledger (Phase 13) ──────────────────────────────────────────────────
+// ── Customer Ledger (Phase 13 & Reconciliation) ──────────────────────────────────
 export const customerLedger = pgTable("customer_ledger", {
 	id: serial("id").primaryKey(),
 	customer_id: integer("customer_id")
 		.references(() => customers.id)
 		.notNull(),
-	type: varchar("type", { length: 20 }).notNull(), // 'points', 'credit'
-	amount: decimal("amount", { precision: 10, scale: 2 }).notNull(), // positive or negative
+	type: varchar("type", { length: 20 }).notNull(), // 'points', 'credit', 'outstanding', 'adjustment'
+	balance_type: varchar("balance_type", { length: 30 }).default("credit"), // 'outstanding', 'advance', 'adjustment'
+	amount: decimal("amount", { precision: 12, scale: 2 }).notNull(), // magnitude of entry
+	remaining_amount: decimal("remaining_amount", { precision: 12, scale: 2 }).default("0"), // unapplied/available amount
+	status: varchar("status", { length: 30 }).default("open"), // 'open', 'partially_adjusted', 'closed'
+	payment_method: varchar("payment_method", { length: 50 }), // Cash, UPI, Split, etc.
 	reason: text("reason").notNull(),
 	reference_id: integer("reference_id"), // e.g. order_id or return_id
+	original_invoice_id: integer("original_invoice_id"),
+	applied_invoice_id: integer("applied_invoice_id"),
 	created_by: integer("created_by").references(() => staff.id),
 	created_at: timestamp("created_at").defaultNow(),
 });

@@ -1,5 +1,6 @@
 import {
 	branches,
+	customerLedger,
 	customers,
 	deliveryRoutes,
 	orderItems,
@@ -1763,6 +1764,10 @@ export const driverRouter = router({
 							let stopDiscountReason = "";
 							let stopExtraCharges = 0;
 							let stopExtraChargesReason = "";
+							let podInvoiceTotal = 0;
+							let podBalanceDiff = 0;
+							let podPaymentDiffReason = "";
+							let podPaymentStatus = "paid";
 							try {
 								const [pod] = await db
 									.select()
@@ -1799,6 +1804,10 @@ export const driverRouter = router({
 										stopExtraCharges = Number(p.extraCharges || 0);
 										stopExtraChargesReason = String(p.extraChargesReason || "");
 									}
+									if (p.invoiceTotal) podInvoiceTotal = Number(p.invoiceTotal);
+									if (p.balanceDifference !== undefined) podBalanceDiff = Number(p.balanceDifference);
+									if (p.paymentDifferenceReason) podPaymentDiffReason = String(p.paymentDifferenceReason);
+									if (p.paymentStatus) podPaymentStatus = String(p.paymentStatus);
 									if (isDelivered && (p.cashAmount !== undefined || p.onlineAmount !== undefined)) {
 										const pCash = Number(p.cashAmount || 0);
 										const pOnline = Number(p.onlineAmount || 0);
@@ -1873,6 +1882,12 @@ export const driverRouter = router({
 										: "Pending",
 								cashCollected: cash,
 								onlineCollected: online,
+								totalCollected: cash + online,
+								invoiceTotal: podInvoiceTotal || (deliveredItems.reduce((acc: number, it: any) => acc + (Number(it.price || 0) * Number(it.qty || 1)), 0) - stopDiscountAmount + stopExtraCharges),
+								outstandingAmount: podBalanceDiff > 0 ? podBalanceDiff : 0,
+								advanceAmount: podBalanceDiff < 0 ? Math.abs(podBalanceDiff) : 0,
+								paymentDifferenceReason: podPaymentDiffReason,
+								paymentStatus: podPaymentStatus,
 								discountAmount: stopDiscountAmount,
 								discountReason: stopDiscountReason,
 								extraCharges: stopExtraCharges,
@@ -2050,6 +2065,10 @@ export const driverRouter = router({
 				discountReason: z.string().optional(),
 				extraCharges: z.coerce.number().optional(),
 				extraChargesReason: z.string().optional(),
+				invoiceTotal: z.coerce.number().optional(),
+				balanceDifference: z.coerce.number().optional(), // invoiceTotal - (cash + online)
+				paymentDifferenceReason: z.string().optional(),
+				paymentDifferenceCategory: z.string().optional(),
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
@@ -2262,6 +2281,11 @@ export const driverRouter = router({
 							cashAmount: input.cashAmount,
 							onlineAmount: input.onlineAmount,
 							totalCollected: input.cashAmount + input.onlineAmount,
+							invoiceTotal: effectiveInvoiceTotal,
+							balanceDifference: diff,
+							paymentDifferenceReason: input.paymentDifferenceReason || "",
+							paymentDifferenceCategory: input.paymentDifferenceCategory || "",
+							paymentStatus: Math.abs(diff) <= 0.01 ? "paid" : diff > 0 ? "partially_paid" : "paid_advance",
 							discountAmount: Number(input.discountAmount || 0),
 							discountReason: input.discountReason || "",
 							extraCharges: Number(input.extraCharges || 0),
@@ -2511,6 +2535,80 @@ export const driverRouter = router({
 						);
 					}
 				}
+				// Customer Ledger & Reconciliation Carry-Forward
+				// Check difference between invoiceTotal and totalCollected
+				const totalCollectedNow = input.cashAmount + input.onlineAmount;
+				const effectiveInvoiceTotal = Number(input.invoiceTotal ?? (totalCollectedNow + Number(input.balanceDifference || 0)));
+				const diff = Math.round((effectiveInvoiceTotal - totalCollectedNow) * 100) / 100;
+
+				if (stopCustomerId && Math.abs(diff) > 0.01) {
+					try {
+						const isShortPayment = diff > 0; // Customer paid less -> Outstanding
+						const isExtraPayment = diff < 0; // Customer paid extra -> Advance Credit
+						const diffAbs = Math.abs(diff);
+						const diffReason = input.paymentDifferenceReason || (isShortPayment ? "Short payment collected at doorstep" : "Extra advance payment collected at doorstep");
+						const paymentMethodStr = input.cashAmount > 0 && input.onlineAmount > 0 ? "Split (Cash + UPI)" : input.cashAmount > 0 ? "Cash" : "Online/UPI";
+
+						// 1. Insert customer ledger entry
+						await db.insert(customerLedger).values({
+							customer_id: stopCustomerId,
+							type: isShortPayment ? "outstanding" : "credit",
+							balance_type: isShortPayment ? "outstanding" : "advance",
+							amount: String(diffAbs),
+							remaining_amount: String(diffAbs),
+							status: "open",
+							payment_method: paymentMethodStr,
+							reason: diffReason,
+							reference_id: orderIdToUpdate ?? undefined,
+							original_invoice_id: orderIdToUpdate ?? undefined,
+							created_at: new Date(),
+						});
+
+						// 2. Update customer store_credit / credit_used balance in customer profile
+						const custRecord = await db.query.customers.findFirst({
+							where: eq(customers.id, stopCustomerId),
+						});
+						if (custRecord) {
+							if (isExtraPayment) {
+								const currentCredit = Number.parseFloat(custRecord.store_credit || "0");
+								const updatedCredit = Math.max(0, currentCredit + diffAbs);
+								await db
+									.update(customers)
+									.set({ store_credit: String(updatedCredit) })
+									.where(eq(customers.id, stopCustomerId));
+							} else if (isShortPayment) {
+								const currentCreditUsed = Number.parseFloat(custRecord.credit_used || "0");
+								const updatedCreditUsed = currentCreditUsed + diffAbs;
+								await db
+									.update(customers)
+									.set({ credit_used: String(updatedCreditUsed) })
+									.where(eq(customers.id, stopCustomerId));
+							}
+						}
+
+						// 3. Update orders table with payment status & remaining amount
+						if (orderIdToUpdate) {
+							await db
+								.update(orders)
+								.set({
+									finance_status: isShortPayment ? "partially_paid" : "paid",
+									finance_notes: diffReason,
+								})
+								.where(eq(orders.id, orderIdToUpdate));
+						}
+					} catch (ledgerErr) {
+						console.error("[submitDeliveryHandover] customerLedger error:", ledgerErr);
+					}
+				} else if (stopCustomerId && orderIdToUpdate) {
+					// Exact payment
+					await db
+						.update(orders)
+						.set({
+							finance_status: "paid",
+						})
+						.where(eq(orders.id, orderIdToUpdate));
+				}
+
 				// Check if all stops for targetTripId are now completed/delivered and mark trip status as completed
 				if (targetTripId) {
 					const allStopsForTrip = await db.query.tripStops.findMany({

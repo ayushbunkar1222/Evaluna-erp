@@ -683,7 +683,8 @@ export default function StockPage() {
 				enabled:
 					addItemOpen &&
 					(newItem.name.trim().length >= 2 || newItem.sku.trim().length >= 2),
-				staleTime: 4000,
+				staleTime: 60 * 1000,
+				refetchOnWindowFocus: false,
 			},
 		);
 

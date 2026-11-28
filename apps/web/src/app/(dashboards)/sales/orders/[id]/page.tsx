@@ -1439,8 +1439,51 @@ export default function OrderDetailPage({
 											</span>
 										</div>
 									)}
+
+									{/* Transparent Previous Invoice Adjustments */}
+									{order.adjustment_details &&
+										Array.isArray(order.adjustment_details) &&
+										order.adjustment_details.length > 0 && (
+											<div className="space-y-1.5 pt-2 border-t border-dashed border-border text-xs text-left">
+												<div className="font-semibold text-foreground text-[11px] uppercase tracking-wider">
+													Previous Invoice Adjustments
+												</div>
+												{order.adjustment_details.map((adj: any, i: number) => {
+													const isOutstanding = adj.type === "outstanding";
+													return (
+														<div
+															key={i}
+															className={`flex justify-between items-center px-2.5 py-1.5 rounded ${
+																isOutstanding
+																	? "bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/20"
+																	: "bg-blue-500/10 text-blue-800 dark:text-blue-300 border border-blue-500/20"
+															}`}
+														>
+															<div>
+																<span className="font-semibold">
+																	{isOutstanding
+																		? `Previous Invoice Outstanding${adj.originalInvoiceId ? ` (#INV-${adj.originalInvoiceId})` : ""}`
+																		: `Previous Advance Credit${adj.originalInvoiceId ? ` (#INV-${adj.originalInvoiceId})` : ""}`}
+																</span>
+																{adj.reason && (
+																	<span className="block text-[10px] opacity-80">
+																		Reason: {adj.reason}
+																	</span>
+																)}
+															</div>
+															<span className="font-bold font-mono">
+																{isOutstanding
+																	? `+ ${formatCurrency(Number(adj.amountApplied || adj.amount), locale)}`
+																	: `- ${formatCurrency(Number(adj.amountApplied || adj.amount), locale)}`}
+															</span>
+														</div>
+													);
+												})}
+											</div>
+										)}
+
 									<div className="border-t border-border/80 pt-2 flex justify-between items-center text-sm font-bold text-foreground">
-										<span>Invoice Grand Total:</span>
+										<span>Invoice Grand Total (Payable):</span>
 										<span className="text-base text-amber-600 dark:text-amber-400">
 											{formatCurrency(invoicedTotal, locale)}
 										</span>
@@ -2002,6 +2045,98 @@ export default function OrderDetailPage({
 											</div>
 										</div>
 									</div>
+
+									{/* Customer Reconciliation Status Banner */}
+									{(() => {
+										let diffMeta: any = null;
+										try {
+											if (deliveryHandover?.deliveryNotes) {
+												diffMeta = JSON.parse(deliveryHandover.deliveryNotes);
+											}
+										} catch (e) {}
+
+										const invoiceTotalVal = diffMeta?.invoiceTotal
+											? Number(diffMeta.invoiceTotal)
+											: finalDeliveredNetTotal;
+										const diff = totalCollected - invoiceTotalVal;
+
+										if (diff < -0.01) {
+											const shortVal = Math.abs(diff);
+											return (
+												<div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs text-amber-900 dark:text-amber-200 space-y-1.5">
+													<div className="flex items-center justify-between font-bold text-sm">
+														<span className="flex items-center gap-1.5">
+															<AlertTriangle className="h-4 w-4 text-amber-600" />
+															Short Payment / Pending Balance (अपूर्ण भुगतान)
+														</span>
+														<Badge className="bg-amber-600 text-white font-semibold text-[10px]">
+															Partially Paid
+														</Badge>
+													</div>
+													<div className="flex justify-between items-center text-xs font-medium pt-1">
+														<span>
+															Invoice Grand Total: ₹{invoiceTotalVal.toFixed(2)}
+														</span>
+														<span>Total Collected: ₹{totalCollected.toFixed(2)}</span>
+														<span className="font-bold font-mono text-amber-700 dark:text-amber-300">
+															Pending: ₹{shortVal.toFixed(2)}
+														</span>
+													</div>
+													{diffMeta?.paymentDifferenceReason && (
+														<p className="text-[11px] text-muted-foreground pt-1">
+															<span className="font-semibold text-foreground">
+																Reason:
+															</span>{" "}
+															{diffMeta.paymentDifferenceReason}
+														</p>
+													)}
+													<p className="text-[10px] text-amber-700 dark:text-amber-300 font-semibold">
+														✓ Recorded in Customer Ledger & automatically carried
+														forward to next invoice.
+													</p>
+												</div>
+											);
+										}
+
+										if (diff > 0.01) {
+											return (
+												<div className="rounded-lg border border-blue-500/40 bg-blue-500/10 p-3.5 text-xs text-blue-900 dark:text-blue-200 space-y-1.5">
+													<div className="flex items-center justify-between font-bold text-sm">
+														<span className="flex items-center gap-1.5">
+															<DollarSign className="h-4 w-4 text-blue-600" />
+															Extra Payment / Customer Advance (अग्रिम जमा)
+														</span>
+														<Badge className="bg-blue-600 text-white font-semibold text-[10px]">
+															Paid in Full + Advance
+														</Badge>
+													</div>
+													<div className="flex justify-between items-center text-xs font-medium pt-1">
+														<span>
+															Invoice Grand Total: ₹{invoiceTotalVal.toFixed(2)}
+														</span>
+														<span>Total Collected: ₹{totalCollected.toFixed(2)}</span>
+														<span className="font-bold font-mono text-blue-700 dark:text-blue-300">
+															Advance Credit: ₹{diff.toFixed(2)}
+														</span>
+													</div>
+													{diffMeta?.paymentDifferenceReason && (
+														<p className="text-[11px] text-muted-foreground pt-1">
+															<span className="font-semibold text-foreground">
+																Reason:
+															</span>{" "}
+															{diffMeta.paymentDifferenceReason}
+														</p>
+													)}
+													<p className="text-[10px] text-blue-700 dark:text-blue-300 font-semibold">
+														✓ Added to Customer Store Credit & will automatically
+														adjust on next invoice.
+													</p>
+												</div>
+											);
+										}
+
+										return null;
+									})()}
 
 									{/* Delivery Handover Notes & Remarks */}
 									{deliveryHandover?.deliveryNotes && (

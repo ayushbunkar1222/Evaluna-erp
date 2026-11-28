@@ -254,6 +254,8 @@ export default function DriverLiveDeliveryPage() {
 	const [driverDiscountReason, setDriverDiscountReason] = useState<string>("");
 	const [driverExtraCharges, setDriverExtraCharges] = useState<number>(0);
 	const [driverExtraChargesReason, setDriverExtraChargesReason] = useState<string>("");
+	const [paymentDifferenceCategory, setPaymentDifferenceCategory] = useState<string>("");
+	const [paymentDifferenceReason, setPaymentDifferenceReason] = useState<string>("");
 	const [notes, setNotes] = useState("");
 	const [billModalOpen, setBillModalOpen] = useState(false);
 	const [extraModalOpen, setExtraModalOpen] = useState(false);
@@ -1349,11 +1351,18 @@ export default function DriverLiveDeliveryPage() {
 			return;
 		}
 
-		if (remainingBalance !== 0) {
+		// Check payment difference
+		const totalCollected = Number(cashAmount || 0) + Number(onlineAmount || 0);
+		const diff = Math.round((finalTotal - totalCollected) * 100) / 100;
+		if (Math.abs(diff) > 0.01 && !paymentDifferenceReason.trim()) {
 			toast.error(
 				locale === "hi"
-					? `भुगतान राशि कुल बिल ₹${finalTotal} से मेल नहीं खाती। बकाया: ₹${remainingBalance}`
-					: `Payment amount does not match bill total of ₹${finalTotal}. Remaining balance: ₹${remainingBalance}`,
+					? diff > 0
+						? "भुगतान में बकाया (कम राशि) है। कृपया इसका कारण अवश्य दर्ज करें!"
+						: "भुगतान में अतिरिक्त (Advance) राशि है। कृपया इसका कारण अवश्य दर्ज करें!"
+					: diff > 0
+						? "Short payment detected. Please provide a mandatory reason for pending balance!"
+						: "Extra advance payment detected. Please provide a mandatory reason for advance credit!",
 			);
 			return;
 		}
@@ -1418,6 +1427,10 @@ export default function DriverLiveDeliveryPage() {
 			discountReason: effectiveDiscountReason || undefined,
 			extraCharges: totalEffectiveExtraCharges,
 			extraChargesReason: effectiveExtraChargesReason || undefined,
+			invoiceTotal: finalTotal,
+			balanceDifference: diff,
+			paymentDifferenceReason: paymentDifferenceReason.trim() || undefined,
+			paymentDifferenceCategory: paymentDifferenceCategory || undefined,
 			deliveryNotes: notes,
 			damagedOrReturnedItems: returnsList,
 			deliveredItems: deliveredList,
@@ -1428,6 +1441,15 @@ export default function DriverLiveDeliveryPage() {
 
 	const handleDoneBill = () => {
 		setBillModalOpen(false);
+		setDriverDiscount(0);
+		setDriverDiscountReason("");
+		setDriverExtraCharges(0);
+		setDriverExtraChargesReason("");
+		setCashAmount(0);
+		setOnlineAmount(0);
+		setPaymentDifferenceCategory("");
+		setPaymentDifferenceReason("");
+		setNotes("");
 		const remainingPending = routeStops.filter(
 			(s) =>
 				s.id !== activeStop?.id &&
@@ -1436,9 +1458,6 @@ export default function DriverLiveDeliveryPage() {
 		);
 		if (remainingPending.length > 0) {
 			const nextStop = remainingPending[0];
-			setCashAmount(0);
-			setOnlineAmount(0);
-			setNotes("");
 			if (nextStop && nextStop.orderItems && nextStop.orderItems.length > 0) {
 				setItems(
 					nextStop.orderItems.map((oi: any) => {
@@ -1502,6 +1521,8 @@ export default function DriverLiveDeliveryPage() {
 		setDriverDiscountReason("");
 		setDriverExtraCharges(0);
 		setDriverExtraChargesReason("");
+		setPaymentDifferenceCategory("");
+		setPaymentDifferenceReason("");
 		setNotes("");
 		setSelectedOrderFilter("all");
 		setSearchQuery("");
@@ -3157,16 +3178,98 @@ export default function DriverLiveDeliveryPage() {
 											<span>{locale === "hi" ? "भुगतान स्थिति:" : "Payment Balance:"}</span>
 											<span
 												className={
-													remainingBalance === 0
+													Math.abs(remainingBalance) <= 0.01
 														? "text-emerald-600 font-bold"
-														: "font-bold text-amber-600"
+														: remainingBalance > 0
+															? "font-bold text-amber-600"
+															: "font-bold text-blue-600"
 												}
 											>
-												{remainingBalance === 0
+												{Math.abs(remainingBalance) <= 0.01
 													? locale === "hi" ? "✓ पूर्ण भुगतान प्राप्त" : "✓ Paid in Full"
-													: `₹${remainingBalance} ${locale === "hi" ? "बकाया" : "Pending"}`}
+													: remainingBalance > 0
+														? `₹${remainingBalance} ${locale === "hi" ? "बकाया (Pending)" : "Pending / Short"}`
+														: `+₹${Math.abs(remainingBalance)} ${locale === "hi" ? "अग्रिम जमा (Advance Credit)" : "Extra / Advance Credit"}`}
 											</span>
 										</div>
+
+										{/* Mandatory Reason for Payment Discrepancy (Short or Extra) */}
+										{Math.abs(remainingBalance) > 0.01 && (
+											<div className="rounded-lg border border-amber-300 bg-amber-50/50 p-3 space-y-2 dark:border-amber-800 dark:bg-amber-950/30">
+												<div className="flex items-center justify-between">
+													<Label className="text-xs font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+														<span>⚠️</span>
+														<span>
+															{remainingBalance > 0
+																? locale === "hi"
+																	? "बकाया राशि का कारण (अनिवार्य)"
+																	: "Reason for Short Payment (Mandatory)"
+																: locale === "hi"
+																	? "अतिरिक्त/एडवांस राशि का कारण (अनिवार्य)"
+																	: "Reason for Extra Payment (Mandatory)"}
+														</span>
+													</Label>
+													<span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+														{remainingBalance > 0 ? "Ledger Debit" : "Customer Credit"}
+													</span>
+												</div>
+
+												{/* Preset Quick Reason Buttons */}
+												<div className="flex flex-wrap gap-1.5">
+													{(remainingBalance > 0
+														? [
+																"Customer did not have sufficient cash",
+																"Customer requested remaining payment later",
+																"Payment dispute",
+																"Customer claims an item was missing",
+																"Customer did not have change",
+															]
+														: [
+																"Customer intentionally paid an advance",
+																"Previous outstanding adjustment",
+																"Customer paid extra by mistake",
+																"Customer rounded off bill upward",
+															]
+													).map((preset) => (
+														<button
+															key={preset}
+															type="button"
+															onClick={() => {
+																setPaymentDifferenceCategory(preset);
+																setPaymentDifferenceReason(preset);
+															}}
+															className={`rounded-md px-2 py-1 text-[10px] font-medium transition-all ${
+																paymentDifferenceReason === preset
+																	? "bg-amber-600 text-white font-bold"
+																	: "bg-white border border-amber-200 text-amber-900 hover:bg-amber-100 dark:bg-slate-900 dark:border-amber-800 dark:text-amber-200"
+															}`}
+														>
+															{preset}
+														</button>
+													))}
+												</div>
+
+												<Input
+													value={paymentDifferenceReason}
+													onChange={(e) => setPaymentDifferenceReason(e.target.value)}
+													placeholder={
+														remainingBalance > 0
+															? locale === "hi"
+																? "कम भुगतान का स्पष्ट कारण दर्ज करें..."
+																: "Enter detailed reason for short payment..."
+															: locale === "hi"
+																? "अतिरिक्त/एडवांस भुगतान का कारण दर्ज करें..."
+																: "Enter reason for extra/advance payment..."
+													}
+													className="text-xs h-8 bg-white dark:bg-slate-950 border-amber-300 dark:border-amber-700"
+												/>
+												<p className="text-[10px] text-amber-800 dark:text-amber-300">
+													{remainingBalance > 0
+														? `ℹ️ यह बकाया ₹${remainingBalance} ग्राहक के लेजर में जुड़ेगा और उनके अगले इनवॉइस में ऑटोमैटिक फॉरवर्ड होगा।`
+														: `ℹ️ यह अतिरिक्त ₹${Math.abs(remainingBalance)} ग्राहक के एडवांस क्रेडिट में जुड़ेगा और उनके अगले इनवॉइस में स्वतः घट जाएगा।`}
+												</p>
+											</div>
+										)}
 									</div>
 								</CardContent>
 

@@ -1,6 +1,7 @@
 import {
 	auditLogs,
 	branchInventory,
+	customerLedger,
 	customers,
 	deliveryRoutes,
 	deliveryStops,
@@ -120,6 +121,8 @@ const orderDetailSchema = z
 		user_uid: z.string().nullable().optional(),
 		created_at: z.coerce.date().nullable().optional(),
 		original_items: z.any().nullable().optional(),
+		previous_balance_adjustment: z.coerce.string().nullable().optional(),
+		adjustment_details: z.any().nullable().optional(),
 		customer: z
 			.object({
 				id: z.coerce.number().optional(),
@@ -1833,7 +1836,129 @@ export const ordersRouter = router({
 				const cgst = input.cgstAmount ?? 0;
 				const sgst = input.sgstAmount ?? 0;
 				const igst = input.igstAmount ?? 0;
-				const total = Math.max(0, subtotal - discount + cgst + sgst + igst);
+				const productsTotal = Math.max(0, subtotal - discount + cgst + sgst + igst);
+
+				// ── Previous Balance & Ledger Reconciliation (FIFO Auto-Adjustment) ──
+				let previousBalanceAdjustment = 0;
+				const adjustmentDetails: Array<{
+					ledgerId: number;
+					originalInvoiceId: number | null;
+					type: "outstanding" | "advance";
+					amountApplied: number;
+					originalAmount: number;
+					remainingAmountBefore: number;
+					remainingAmountAfter: number;
+					reason: string | null;
+				}> = [];
+
+				let finalTotal = productsTotal;
+
+				if (existing.customer_id) {
+					const openEntries = await tx
+						.select()
+						.from(customerLedger)
+						.where(
+							and(
+								eq(customerLedger.customer_id, existing.customer_id),
+								eq(customerLedger.status, "open"),
+							),
+						)
+						.orderBy(customerLedger.created_at);
+
+					for (const entry of openEntries) {
+						const remaining = Number(entry.remaining_amount ?? entry.amount ?? 0);
+						if (remaining <= 0) continue;
+
+						if (entry.balance_type === "outstanding" || entry.type === "debit") {
+							// Customer owes money from previous invoice -> Carry forward & add to bill
+							previousBalanceAdjustment += remaining;
+							finalTotal += remaining;
+
+							adjustmentDetails.push({
+								ledgerId: entry.id,
+								originalInvoiceId: entry.original_invoice_id ?? entry.reference_id ?? null,
+								type: "outstanding",
+								amountApplied: remaining,
+								originalAmount: Number(entry.amount ?? remaining),
+								remainingAmountBefore: remaining,
+								remainingAmountAfter: 0,
+								reason: entry.reason ?? "Previous unpaid balance carry-forward",
+							});
+
+							await tx
+								.update(customerLedger)
+								.set({
+									remaining_amount: "0",
+									status: "closed",
+									applied_invoice_id: input.id,
+								})
+								.where(eq(customerLedger.id, entry.id));
+						} else if (entry.balance_type === "advance" || entry.type === "credit") {
+							// Customer has advance / credit -> Deduct up to finalTotal
+							if (finalTotal <= 0) continue;
+
+							const deductAmount = Math.min(finalTotal, remaining);
+							const remainingAfter = remaining - deductAmount;
+
+							previousBalanceAdjustment -= deductAmount;
+							finalTotal -= deductAmount;
+
+							adjustmentDetails.push({
+								ledgerId: entry.id,
+								originalInvoiceId: entry.original_invoice_id ?? entry.reference_id ?? null,
+								type: "advance",
+								amountApplied: deductAmount,
+								originalAmount: Number(entry.amount ?? remaining),
+								remainingAmountBefore: remaining,
+								remainingAmountAfter: remainingAfter,
+								reason: entry.reason ?? "Previous advance payment credit",
+							});
+
+							await tx
+								.update(customerLedger)
+								.set({
+									remaining_amount: remainingAfter.toFixed(2),
+									status: remainingAfter <= 0 ? "closed" : "open",
+									applied_invoice_id: input.id,
+								})
+								.where(eq(customerLedger.id, entry.id));
+						}
+					}
+
+					// Keep customer cached balances (store_credit, credit_used) in sync
+					if (adjustmentDetails.length > 0) {
+						const [cust] = await tx
+							.select({
+								id: customers.id,
+								store_credit: customers.store_credit,
+								credit_used: customers.credit_used,
+							})
+							.from(customers)
+							.where(eq(customers.id, existing.customer_id))
+							.limit(1);
+
+						if (cust) {
+							let currentStoreCredit = Number(cust.store_credit ?? 0);
+							let currentCreditUsed = Number(cust.credit_used ?? 0);
+
+							for (const adj of adjustmentDetails) {
+								if (adj.type === "outstanding") {
+									currentCreditUsed = Math.max(0, currentCreditUsed - adj.amountApplied);
+								} else if (adj.type === "advance") {
+									currentStoreCredit = Math.max(0, currentStoreCredit - adj.amountApplied);
+								}
+							}
+
+							await tx
+								.update(customers)
+								.set({
+									store_credit: currentStoreCredit.toFixed(2),
+									credit_used: currentCreditUsed.toFixed(2),
+								})
+								.where(eq(customers.id, cust.id));
+						}
+					}
+				}
 
 				// ── Safe Payment Method Resolution ────────────────────────────
 				let safePaymentMethodId: number | null = null;
@@ -1863,9 +1988,9 @@ export const ordersRouter = router({
 				await tx.insert(transactions).values({
 					order_id: input.id,
 					payment_method_id: safePaymentMethodId,
-					amount: total.toString(),
-					original_amount: total.toString(),
-					adjustment_amount: "0",
+					amount: finalTotal.toString(),
+					original_amount: productsTotal.toString(),
+					adjustment_amount: previousBalanceAdjustment.toString(),
 					reconciliation_status: "pending",
 					user_uid: ctx.user.id,
 					branch_id: branchId,
@@ -1902,7 +2027,9 @@ export const ordersRouter = router({
 					.set({
 						status: "confirmed",
 						locked: true,
-						total_amount: total.toString(),
+						total_amount: finalTotal.toString(),
+						previous_balance_adjustment: previousBalanceAdjustment.toFixed(2),
+						adjustment_details: adjustmentDetails.length > 0 ? adjustmentDetails : null,
 						discount_amount: discount.toString(),
 						cgst_amount: cgst.toString(),
 						sgst_amount: sgst.toString(),

@@ -114,8 +114,9 @@ export function ChatWidget() {
 	const { data: history, refetch } = trpc.chatbot.getHistory.useQuery(
 		{ sessionId: sessionId! },
 		{
-			enabled: !!sessionId && isCustomerDashboard,
-			refetchInterval: isOpen ? 8000 : false,
+			enabled: !!sessionId && isCustomerDashboard && isOpen,
+			staleTime: 30 * 1000,
+			refetchOnWindowFocus: false,
 		},
 	);
 
