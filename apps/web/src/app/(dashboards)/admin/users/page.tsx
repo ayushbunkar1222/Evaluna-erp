@@ -71,6 +71,7 @@ import {
 	TablePagination,
 } from "@/components/admin/list-shell";
 import { StatusBadge } from "@/components/admin/status-badge";
+import { useDebounce } from "@/hooks/use-debounce";
 import { PageTransition } from "@/lib/animations";
 import { trpc } from "@/lib/trpc/client";
 
@@ -105,6 +106,7 @@ export default function AdminUsersPage() {
 	const [page, setPage] = useState(1);
 	const [pageSize, setPageSize] = useState(10);
 	const [search, setSearch] = useState("");
+	const debouncedSearch = useDebounce(search, 300);
 	const [statusFilter, setStatusFilter] = useState("");
 	const [roleFilter, setRoleFilter] = useState("");
 
@@ -156,7 +158,7 @@ export default function AdminUsersPage() {
 	const { data, isLoading, refetch, isFetching } = trpc.users.list.useQuery({
 		page,
 		limit: pageSize,
-		search: search || undefined,
+		search: debouncedSearch || undefined,
 		status: (statusFilter as any) || undefined,
 		roleName: (roleFilter as any) || undefined,
 	});

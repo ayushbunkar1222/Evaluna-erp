@@ -22,6 +22,7 @@ import { useLocale } from "next-intl";
 import { useMemo, useState } from "react";
 import { PageTransition } from "@/lib/animations";
 import { DateFilterBar } from "@/components/shared/filters/date-filter-bar";
+import { useDebounce } from "@/hooks/use-debounce";
 import { useTRPC } from "@/lib/trpc/client";
 import { formatCurrency } from "@/lib/utils";
 
@@ -31,6 +32,7 @@ export default function FinanceTransactionsPage() {
 
 	const [page, setPage] = useState(1);
 	const [search, setSearch] = useState("");
+	const debouncedSearch = useDebounce(search, 300);
 	const [startDate, setStartDate] = useState("");
 	const [endDate, setEndDate] = useState("");
 	const [datePreset, setDatePreset] = useState("all");
@@ -39,7 +41,7 @@ export default function FinanceTransactionsPage() {
 	const { data, isLoading, error } = trpc.finance.getTransactions.useQuery({
 		page,
 		limit,
-		search: search || undefined,
+		search: debouncedSearch || undefined,
 		date_from: startDate || undefined,
 		date_to: endDate || undefined,
 	});

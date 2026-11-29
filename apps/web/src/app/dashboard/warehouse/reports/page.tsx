@@ -41,6 +41,7 @@ import {
 	WarehouseIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useDebounce } from "@/hooks/use-debounce";
 import {
 	AnimatedCard,
 	PageTransition,
@@ -75,6 +76,7 @@ export default function WarehouseDiscrepancyReportPage() {
 	const [selectedBranchId, setSelectedBranchId] = useState<number | undefined>(undefined);
 	const [selectedType, setSelectedType] = useState<string>("all");
 	const [searchQuery, setSearchQuery] = useState<string>("");
+	const debouncedSearch = useDebounce(searchQuery, 300);
 
 	// Queries
 	const { data: branchesList = [] } = trpc.branches.list.useQuery();
@@ -89,7 +91,7 @@ export default function WarehouseDiscrepancyReportPage() {
 		year: selectedYear,
 		branchId: selectedBranchId,
 		discrepancyType: selectedType,
-		search: searchQuery || undefined,
+		search: debouncedSearch || undefined,
 	});
 
 	const summary = reportData?.summary ?? {

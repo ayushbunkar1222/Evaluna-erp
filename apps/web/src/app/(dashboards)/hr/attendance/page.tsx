@@ -55,6 +55,7 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useDebounce } from "@/hooks/use-debounce";
 import { PageTransition } from "@/lib/animations";
 import {
 	ADJUSTMENT_CATEGORIES,
@@ -77,6 +78,7 @@ export default function HRAttendancePage() {
 	const [selectedDepartment, setSelectedDepartment] = useState("all");
 	const [statusFilter, setStatusFilter] = useState("all");
 	const [searchQuery, setSearchQuery] = useState("");
+	const debouncedSearch = useDebounce(searchQuery, 300);
 
 	// ── Monthly Tab State ───────────────────────────────────────────────────────
 	const currentDate = new Date();
@@ -122,7 +124,7 @@ export default function HRAttendancePage() {
 		date: selectedDate,
 		department: selectedDepartment !== "all" ? selectedDepartment : undefined,
 		status: statusFilter !== "all" ? statusFilter : undefined,
-		search: searchQuery.trim() || undefined,
+		search: debouncedSearch.trim() || undefined,
 	});
 
 	const {

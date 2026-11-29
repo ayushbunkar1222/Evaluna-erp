@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useDebounce } from "@/hooks/use-debounce";
 import { PageTransition } from "@/lib/animations";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -39,6 +40,7 @@ export default function CreditLimitsPage() {
 	const utils = trpc.useUtils();
 
 	const [searchTerm, setSearchTerm] = useState("");
+	const debouncedSearch = useDebounce(searchTerm, 300);
 	const [onlyHeld, setOnlyHeld] = useState(false);
 	const [editModalOpen, setEditModalOpen] = useState(false);
 
@@ -50,7 +52,7 @@ export default function CreditLimitsPage() {
 
 	const { data: customers = [], isLoading } =
 		trpc.manager.getCreditLimits.useQuery({
-			search: searchTerm,
+			search: debouncedSearch,
 			onlyHeld,
 		});
 

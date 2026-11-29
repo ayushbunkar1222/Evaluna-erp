@@ -53,6 +53,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useDebounce } from "@/hooks/use-debounce";
 import { PageTransition } from "@/lib/animations";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -75,6 +76,7 @@ export default function HRPayrollPage() {
 	);
 	const [selectedTeam, setSelectedTeam] = useState("all");
 	const [searchTerm, setSearchTerm] = useState("");
+	const debouncedSearch = useDebounce(searchTerm, 300);
 
 	// Modals
 	const [editModalOpen, setEditModalOpen] = useState(false);
@@ -93,7 +95,7 @@ export default function HRPayrollPage() {
 	} = trpc.payroll.list.useQuery({
 		month: selectedMonth,
 		team: selectedTeam !== "all" ? selectedTeam : undefined,
-		search: searchTerm || undefined,
+		search: debouncedSearch || undefined,
 	});
 
 	const { data: summaryStats } = trpc.payroll.getSummaryStats.useQuery({

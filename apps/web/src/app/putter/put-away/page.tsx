@@ -47,6 +47,7 @@ import {
 	XIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useDebounce } from "@/hooks/use-debounce";
 import { CameraBarcodeScannerModal } from "@/components/ui/CameraBarcodeScannerModal";
 import { PageTransition, StaggerItem, StaggerList } from "@/lib/animations";
 import { useTRPC } from "@/lib/trpc/client";
@@ -75,6 +76,7 @@ export default function PutAwayTasksPage() {
 	const trpc = useTRPC();
 	const [activeTab, setActiveTab] = useState<TabSource>("ALL");
 	const [searchQuery, setSearchQuery] = useState("");
+	const debouncedSearch = useDebounce(searchQuery, 300);
 	const [selectedTask, setSelectedTask] = useState<any | null>(null);
 	const [activeItems, setActiveItems] = useState<ItemPutawayRowState[]>([]);
 	const [generalNotes, setGeneralNotes] = useState("");
@@ -89,7 +91,7 @@ export default function PutAwayTasksPage() {
 		refetch,
 	} = trpc.putter.getPendingPutaway.useQuery({
 		source: activeTab,
-		search: searchQuery,
+		search: debouncedSearch,
 	});
 
 	const { data: storageLocations } = trpc.putter.getStorageLocations.useQuery({});

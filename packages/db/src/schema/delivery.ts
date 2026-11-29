@@ -72,7 +72,10 @@ export const routeStops = pgTable("route_stops", {
 	}),
 	notes: text("notes"),
 	created_at: timestamp("created_at").defaultNow(),
-});
+}, (table) => ({
+	routeIdIdx: index("idx_route_stops_route_id").on(table.route_id),
+	customerIdIdx: index("idx_route_stops_customer_id").on(table.customer_id),
+}));
 
 // Delivery Trips
 export const deliveryTrips = pgTable("delivery_trips", {
@@ -104,7 +107,14 @@ export const deliveryTrips = pgTable("delivery_trips", {
 	updated_at: timestamp("updated_at")
 		.defaultNow()
 		.$onUpdateFn(() => new Date()),
-});
+}, (table) => ({
+	driverStatusIdx: index("idx_delivery_trips_driver_status").on(
+		table.driver_id,
+		table.status,
+	),
+	routeIdIdx: index("idx_delivery_trips_route_id").on(table.route_id),
+	statusIdx: index("idx_delivery_trips_status").on(table.status),
+}));
 
 export const tripStops = pgTable("trip_stops", {
 	id: serial("id").primaryKey(),
@@ -121,7 +131,13 @@ export const tripStops = pgTable("trip_stops", {
 	departure_time: timestamp("departure_time"),
 	created_at: timestamp("created_at").defaultNow(),
 	resolved_at: timestamp("resolved_at"),
-});
+}, (table) => ({
+	tripStatusIdx: index("idx_trip_stops_trip_status").on(
+		table.trip_id,
+		table.status,
+	),
+	customerIdIdx: index("idx_trip_stops_customer_id").on(table.customer_id),
+}));
 
 // GPS Logs
 export const gpsLogs = pgTable("gps_logs", {
@@ -136,7 +152,12 @@ export const gpsLogs = pgTable("gps_logs", {
 	altitude: decimal("altitude", { precision: 6, scale: 2 }),
 	timestamp: timestamp("timestamp").defaultNow(),
 	created_at: timestamp("created_at").defaultNow(),
-});
+}, (table) => ({
+	tripCreatedAtIdx: index("idx_gps_logs_trip_created").on(
+		table.trip_id,
+		table.created_at,
+	),
+}));
 
 // Proof of Delivery
 export const proofOfDeliveries = pgTable("proof_of_deliveries", {
@@ -150,7 +171,10 @@ export const proofOfDeliveries = pgTable("proof_of_deliveries", {
 	delivered_by: integer("delivered_by").references(() => staff.id),
 	delivered_at: timestamp("delivered_at"),
 	created_at: timestamp("created_at").defaultNow(),
-});
+}, (table) => ({
+	orderIdIdx: index("idx_pod_order_id").on(table.order_id),
+	tripStopIdIdx: index("idx_pod_trip_stop_id").on(table.trip_stop_id),
+}));
 
 // Trip Collections
 export const tripCollections = pgTable("trip_collections", {

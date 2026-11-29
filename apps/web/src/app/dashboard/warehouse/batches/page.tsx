@@ -47,6 +47,7 @@ import {
 	XIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useDebounce } from "@/hooks/use-debounce";
 import {
 	AnimatedCard,
 	PageTransition,
@@ -61,6 +62,7 @@ export default function WarehouseBatchesPage() {
 	// Branch and filter states
 	const [selectedBranchId, setSelectedBranchId] = useState<number>(1);
 	const [searchQuery, setSearchQuery] = useState("");
+	const debouncedSearch = useDebounce(searchQuery, 300);
 	const [statusFilter, setStatusFilter] = useState<
 		"all" | "expired" | "critical_30" | "warning_60" | "healthy"
 	>("all");
@@ -85,6 +87,7 @@ export default function WarehouseBatchesPage() {
 	const [createManufactureDate, setCreateManufactureDate] = useState("");
 	const [createExpiryDate, setCreateExpiryDate] = useState("");
 	const [productSearchInput, setProductSearchInput] = useState("");
+	const debouncedProductSearch = useDebounce(productSearchInput, 300);
 
 	// Data Queries
 	const {
@@ -99,14 +102,14 @@ export default function WarehouseBatchesPage() {
 		refetch: refetchBatches,
 	} = trpc.batches.list.useQuery({
 		branchId: selectedBranchId,
-		search: searchQuery || undefined,
+		search: debouncedSearch || undefined,
 		status: statusFilter,
 		sortBy,
 		limit: 100,
 	});
 
 	const { data: productsList } = trpc.products.list.useQuery(
-		{ search: productSearchInput || undefined, limit: 50 },
+		{ search: debouncedProductSearch || undefined, limit: 50 },
 		{ enabled: isCreateModalOpen || isFEFOModalOpen },
 	);
 

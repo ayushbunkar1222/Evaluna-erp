@@ -8,7 +8,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@evaluna/ui/components/dialog";
-import { Html5Qrcode } from "html5-qrcode";
+import type { Html5Qrcode } from "html5-qrcode";
 import {
 	CameraIcon,
 	CheckCircle2Icon,
@@ -46,8 +46,9 @@ export function CameraBarcodeScannerModal({
 		if (open) {
 			setCameraError(null);
 			setLastScannedCode(null);
-			// Fetch available cameras
-			Html5Qrcode.getCameras()
+			// Dynamically load html5-qrcode only when scanner modal opens
+			import("html5-qrcode")
+				.then(({ Html5Qrcode }) => Html5Qrcode.getCameras())
 				.then((devices) => {
 					if (devices && devices.length > 0) {
 						setCameras(devices);
@@ -83,6 +84,7 @@ export function CameraBarcodeScannerModal({
 	const startScanner = async (cameraId: string) => {
 		await stopScanner();
 		try {
+			const { Html5Qrcode } = await import("html5-qrcode");
 			const html5Qrcode = new Html5Qrcode(regionId);
 			scannerRef.current = html5Qrcode;
 

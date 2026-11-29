@@ -46,6 +46,7 @@ import {
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useDebounce } from "@/hooks/use-debounce";
 import { PageTransition } from "@/lib/animations";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -68,6 +69,7 @@ export default function FinancePayrollPage() {
 		"all" | "manager_approved" | "paid"
 	>("manager_approved");
 	const [searchQuery, setSearchQuery] = useState("");
+	const debouncedSearch = useDebounce(searchQuery, 300);
 
 	// Queries
 	const { data: summaryStats, isLoading: statsLoading } =
@@ -79,7 +81,7 @@ export default function FinancePayrollPage() {
 		trpc.payroll.list.useQuery({
 			month: selectedMonth,
 			status: statusFilter === "all" ? undefined : statusFilter,
-			search: searchQuery || undefined,
+			search: debouncedSearch || undefined,
 		});
 
 	const { data: bankAccountsList, isLoading: bankAccountsLoading } =

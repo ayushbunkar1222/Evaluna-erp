@@ -19,7 +19,6 @@ import {
 	TableHeader,
 	TableRow,
 } from "@evaluna/ui/components/table";
-import { jsPDF } from "jspdf";
 import {
 	ArrowLeftIcon,
 	BarChart3Icon,
@@ -48,6 +47,7 @@ import { useLocale } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DateFilterBar } from "@/components/shared/filters/date-filter-bar";
+import { useDebounce } from "@/hooks/use-debounce";
 import { PageTransition } from "@/lib/animations";
 import { useTRPC } from "@/lib/trpc/client";
 import { formatCurrency } from "@/lib/utils";
@@ -62,6 +62,7 @@ export default function SalesReportsPage() {
 	const [endDate, setEndDate] = useState("");
 	const [datePreset, setDatePreset] = useState("all");
 	const [searchQuery, setSearchQuery] = useState("");
+	const debouncedSearch = useDebounce(searchQuery, 300);
 	const [isPdfGenerating, setIsPdfGenerating] = useState(false);
 
 	// Product Demand & Pieces Breakdown States
@@ -86,7 +87,7 @@ export default function SalesReportsPage() {
 	} = trpc.orders.getComprehensiveSalesReport.useQuery({
 		startDate: startDate || undefined,
 		endDate: endDate || undefined,
-		search: searchQuery.trim() || undefined,
+		search: debouncedSearch.trim() || undefined,
 	});
 
 	const overall = reportData?.overall || {
@@ -426,7 +427,10 @@ export default function SalesReportsPage() {
 
 		setIsPdfGenerating(true);
 		try {
-			const autoTableModule = await import("jspdf-autotable");
+			const [{ jsPDF }, autoTableModule] = await Promise.all([
+				import("jspdf"),
+				import("jspdf-autotable"),
+			]);
 			const autoTable = autoTableModule.default;
 
 			const doc = new jsPDF({ orientation: "p", unit: "mm", format: "a4" });

@@ -42,6 +42,7 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 import { PageTransition } from "@/lib/animations";
+import { useDebounce } from "@/hooks/use-debounce";
 import { useTRPC } from "@/lib/trpc/client";
 
 export default function FinancePurchasesPage() {
@@ -50,12 +51,13 @@ export default function FinancePurchasesPage() {
 
 	const [statusFilter, setStatusFilter] = useState("pending");
 	const [searchQuery, setSearchQuery] = useState("");
+	const debouncedSearch = useDebounce(searchQuery, 300);
 
 	// Queries
 	const { data: purchasesData, isLoading } =
 		trpc.finance.listPurchases.useQuery({
 			status: statusFilter,
-			search: searchQuery || undefined,
+			search: debouncedSearch || undefined,
 			limit: 50,
 		});
 

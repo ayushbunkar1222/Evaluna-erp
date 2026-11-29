@@ -146,7 +146,10 @@ export const session = pgTable(
 		/** Extends session expiry to 30 days */
 		remember_me: boolean("remember_me").default(false),
 	},
-	(table) => [index("session_userId_idx").on(table.userId)],
+	(table) => [
+		index("session_userId_idx").on(table.userId),
+		index("session_expiresAt_idx").on(table.expiresAt),
+	],
 );
 
 export const account = pgTable(

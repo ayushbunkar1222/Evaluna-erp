@@ -47,6 +47,7 @@ import {
 import Link from "next/link";
 import { useLocale } from "next-intl";
 import { useState } from "react";
+import { useDebounce } from "@/hooks/use-debounce";
 import { PageTransition } from "@/lib/animations";
 import { useTRPC } from "@/lib/trpc/client";
 import { formatCurrency } from "@/lib/utils";
@@ -55,6 +56,7 @@ export default function CancelledOrdersPage() {
 	const trpc = useTRPC();
 	const locale = useLocale();
 	const [searchQuery, setSearchQuery] = useState("");
+	const debouncedSearch = useDebounce(searchQuery, 300);
 	const [viewingOrder, setViewingOrder] = useState<any>(null);
 
 	const {
@@ -63,7 +65,7 @@ export default function CancelledOrdersPage() {
 		isFetching,
 		refetch,
 	} = trpc.orders.listCancelledOrders.useQuery({
-		search: searchQuery || undefined,
+		search: debouncedSearch || undefined,
 	});
 
 	return (

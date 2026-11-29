@@ -63,6 +63,7 @@ import Link from "next/link";
 import { useLocale } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { useDebounce } from "@/hooks/use-debounce";
 import { PageTransition } from "@/lib/animations";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -89,6 +90,7 @@ export default function WarehouseDiscountsPage() {
 	// State
 	const [selectedDate, setSelectedDate] = useState<string>(todayDateStr);
 	const [searchQuery, setSearchQuery] = useState("");
+	const debouncedSearch = useDebounce(searchQuery, 300);
 	const [selectedCategory, setSelectedCategory] = useState<string>("all");
 	const [statusFilter, setStatusFilter] = useState<"all" | "active" | "no_offer">("all");
 	const [currentPage, setCurrentPage] = useState<number>(1);
@@ -114,7 +116,7 @@ export default function WarehouseDiscountsPage() {
 		refetch,
 	} = trpc.discounts.listDailyOffers.useQuery({
 		date: selectedDate,
-		search: searchQuery || undefined,
+		search: debouncedSearch || undefined,
 		category: selectedCategory !== "all" ? selectedCategory : undefined,
 	});
 

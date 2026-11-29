@@ -57,6 +57,7 @@ import {
 	XIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useDebounce } from "@/hooks/use-debounce";
 import {
 	AnimatedCard,
 	PageTransition,
@@ -71,6 +72,7 @@ export default function WarehouseAuditAssignmentsPage() {
 	// Filters
 	const [statusFilter, setStatusFilter] = useState<string>("all");
 	const [searchQuery, setSearchQuery] = useState("");
+	const debouncedSearch = useDebounce(searchQuery, 300);
 	const [selectedBranchId, setSelectedBranchId] = useState<number | undefined>(
 		undefined,
 	);
@@ -137,7 +139,7 @@ export default function WarehouseAuditAssignmentsPage() {
 	} = trpc.audit.listAudits.useQuery({
 		branchId: selectedBranchId,
 		status: statusFilter === "all" ? undefined : statusFilter,
-		search: searchQuery || undefined,
+		search: debouncedSearch || undefined,
 	});
 
 	const { data: assignableStaff } = trpc.audit.getAssignableAuditors.useQuery({

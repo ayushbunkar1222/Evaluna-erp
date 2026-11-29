@@ -1,4 +1,4 @@
-import { jsPDF } from "jspdf";
+import type { jsPDF as JsPDFType } from "jspdf";
 import type { GuideContent } from "@/lib/docs-guides-data";
 
 let cachedFontBase64: string | null = null;
@@ -48,8 +48,11 @@ async function getDevanagariFontBase64(): Promise<string | null> {
 export async function buildGuidePdfDoc(
 	guide: GuideContent,
 	language: "en" | "hi",
-): Promise<jsPDF> {
-	const autoTableModule = await import("jspdf-autotable");
+): Promise<JsPDFType> {
+	const [{ jsPDF }, autoTableModule] = await Promise.all([
+		import("jspdf"),
+		import("jspdf-autotable"),
+	]);
 	const autoTable = autoTableModule.default;
 
 	const doc = new jsPDF({

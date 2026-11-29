@@ -15,7 +15,6 @@ import {
 	TableHeader,
 	TableRow,
 } from "@evaluna/ui/components/table";
-import { jsPDF } from "jspdf";
 import { ActivityIcon, DownloadIcon } from "lucide-react";
 import { useState } from "react";
 import { PageTransition } from "@/lib/animations";
@@ -63,8 +62,11 @@ export default function HRReportsPage() {
 		setIsDownloading(true);
 
 		try {
-			// dynamically import autotable to avoid SSR issues if any
-			const autoTableModule = await import("jspdf-autotable");
+			// dynamically import jsPDF + autotable on demand
+			const [{ jsPDF }, autoTableModule] = await Promise.all([
+				import("jspdf"),
+				import("jspdf-autotable"),
+			]);
 			const autoTable = autoTableModule.default;
 
 			const doc = new jsPDF();

@@ -24,7 +24,6 @@ import {
 	TableHeader,
 	TableRow,
 } from "@evaluna/ui/components/table";
-import { jsPDF } from "jspdf";
 import {
 	CalendarDaysIcon,
 	DownloadIcon,
@@ -52,7 +51,7 @@ export default function SuperAdminBillingPage() {
 
 	const billingLogs = invoices || [];
 
-	const downloadInvoicePDF = (invoice: {
+	const downloadInvoicePDF = async (invoice: {
 		id: string;
 		company: string;
 		amount: string;
@@ -60,6 +59,7 @@ export default function SuperAdminBillingPage() {
 		date: string;
 	}) => {
 		try {
+			const { jsPDF } = await import("jspdf");
 			const doc = new jsPDF({
 				orientation: "p",
 				unit: "mm",
@@ -198,8 +198,9 @@ export default function SuperAdminBillingPage() {
 		}
 	};
 
-	const downloadLedgerPDF = (timeframe: string) => {
+	const downloadLedgerPDF = async (timeframe: string) => {
 		try {
+			const { jsPDF } = await import("jspdf");
 			const doc = new jsPDF({
 				orientation: "p",
 				unit: "mm",

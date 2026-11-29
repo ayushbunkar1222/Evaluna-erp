@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useDebounce } from "@/hooks/use-debounce";
 import { PageTransition } from "@/lib/animations";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -40,6 +41,7 @@ export default function EWayBillsPage() {
 	const utils = trpc.useUtils();
 
 	const [searchTerm, setSearchTerm] = useState("");
+	const debouncedSearch = useDebounce(searchTerm, 300);
 	const [statusFilter, setStatusFilter] = useState("all");
 	const [generateOpen, setGenerateOpen] = useState(false);
 	const [cancelModalOpen, setCancelModalOpen] = useState(false);
@@ -55,7 +57,7 @@ export default function EWayBillsPage() {
 	>("road");
 
 	const { data: bills = [], isLoading } = trpc.manager.getEWayBills.useQuery({
-		search: searchTerm,
+		search: debouncedSearch,
 		status: statusFilter,
 	});
 

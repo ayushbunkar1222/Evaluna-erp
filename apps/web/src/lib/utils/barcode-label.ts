@@ -1,5 +1,4 @@
 import JsBarcode from "jsbarcode";
-import { jsPDF } from "jspdf";
 
 /**
  * Generate a barcode label PDF for a product
@@ -46,6 +45,7 @@ export const generateBarcodeLabelPDF = async (product: {
 	)}`;
 
 	// Create PDF - label size 50x25 mm (approx 2x1 inch)
+	const { jsPDF } = await import("jspdf");
 	const doc = new jsPDF({
 		unit: "mm",
 		format: [50, 25],

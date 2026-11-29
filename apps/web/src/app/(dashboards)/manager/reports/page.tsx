@@ -17,7 +17,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@evaluna/ui/components/table";
-import { jsPDF } from "jspdf";
+import type { jsPDF as JsPDFType } from "jspdf";
 import {
 	ArchiveIcon,
 	CheckCircle2Icon,
@@ -55,6 +55,7 @@ import {
 	getYesterdayStr,
 } from "@/components/shared/filters/date-filter-bar";
 import { downloadCsv } from "@/lib/admin/csv";
+import { useDebounce } from "@/hooks/use-debounce";
 import { PageTransition } from "@/lib/animations";
 import { useTRPC } from "@/lib/trpc/client";
 import { formatCurrency } from "@/lib/utils";
@@ -129,6 +130,7 @@ export default function ReportsPage() {
 	const [datePreset, setDatePreset] = useState("all");
 	const [selectedTeam, setSelectedTeam] = useState("all");
 	const [searchQuery, setSearchQuery] = useState("");
+	const debouncedSearch = useDebounce(searchQuery, 300);
 	const [activeTab, setActiveTab] = useState<"sales_strategy" | "live" | "archive">("sales_strategy");
 	const [selectedDayOrders, setSelectedDayOrders] = useState<any | null>(null);
 	const [isPdfGenerating, setIsPdfGenerating] = useState(false);
@@ -170,7 +172,7 @@ export default function ReportsPage() {
 			startDate: startDate || undefined,
 			endDate: endDate || undefined,
 			team: selectedTeam !== "all" ? selectedTeam : undefined,
-			search: searchQuery.trim() || undefined,
+			search: debouncedSearch.trim() || undefined,
 		},
 		{
 			staleTime: 5 * 60 * 1000, // 5 min cache
@@ -360,12 +362,13 @@ export default function ReportsPage() {
 	};
 
 	// Strategic Sales PDF Export
-	const handleExportSalesPDF = () => {
+	const handleExportSalesPDF = async () => {
 		if (!salesStrategyReport || salesStrategyReport.dayWise.length === 0) {
 			toast.info("No sales data available to export for selected period.");
 			return;
 		}
 
+		const { jsPDF } = await import("jspdf");
 		const doc = new jsPDF();
 		doc.setFont("helvetica", "bold");
 		doc.setFontSize(16);
@@ -678,7 +681,10 @@ export default function ReportsPage() {
 
 		setIsPdfGenerating(true);
 		try {
-			const autoTableModule = await import("jspdf-autotable");
+			const [{ jsPDF }, autoTableModule] = await Promise.all([
+				import("jspdf"),
+				import("jspdf-autotable"),
+			]);
 			const autoTable = autoTableModule.default;
 
 			const doc = new jsPDF({ orientation: "p", unit: "mm", format: "a4" });
@@ -783,7 +789,7 @@ export default function ReportsPage() {
 				margin: { left: 14, right: 14 },
 			});
 
-			const docWithAutoTable = doc as jsPDF & {
+			const docWithAutoTable = doc as JsPDFType & {
 				lastAutoTable?: { finalY: number };
 			};
 			y = (docWithAutoTable.lastAutoTable?.finalY ?? y) + 10;

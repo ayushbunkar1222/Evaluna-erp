@@ -248,6 +248,14 @@ export const orders = pgTable(
 			table.payment_method_id,
 		),
 		userUidIdx: index("idx_orders_user_uid").on(table.user_uid),
+		customerCreatedAtIdx: index("idx_orders_customer_created_at").on(
+			table.customer_id,
+			table.created_at,
+		),
+		statusCreatedAtIdx: index("idx_orders_status_created_at").on(
+			table.status,
+			table.created_at,
+		),
 	}),
 );
 
@@ -1154,7 +1162,13 @@ export const productBatches = pgTable("product_batches", {
 	location: varchar("location", { length: 50 }),
 	branch_id: integer("branch_id").references(() => branches.id),
 	created_at: timestamp("created_at").defaultNow(),
-});
+}, (table) => ({
+	productBranchIdx: index("idx_product_batches_product_branch").on(
+		table.product_id,
+		table.branch_id,
+	),
+	expiryDateIdx: index("idx_product_batches_expiry").on(table.expiry_date),
+}));
 
 export const productBatchesRelations = relations(
 	productBatches,
@@ -2625,7 +2639,10 @@ export const auditLogs = pgTable("audit_logs", {
 	ip_address: varchar("ip_address", { length: 45 }),
 	user_agent: text("user_agent"),
 	created_at: timestamp("created_at").defaultNow(),
-});
+}, (table) => ({
+	createdAtIdx: index("idx_audit_logs_created_at").on(table.created_at),
+	entityIdx: index("idx_audit_logs_entity").on(table.entity_type, table.entity_id),
+}));
 
 export const auditLogsRelations = relations(auditLogs, ({ one }) => ({
 	user: one(staff, {
@@ -2748,7 +2765,10 @@ export const routeStops = pgTable("route_stops", {
 	}),
 	notes: text("notes"),
 	created_at: timestamp("created_at").defaultNow(),
-});
+}, (table) => ({
+	routeIdIdx: index("idx_route_stops_route_id").on(table.route_id),
+	customerIdIdx: index("idx_route_stops_customer_id").on(table.customer_id),
+}));
 
 // ── Delivery Trips ────────────────────────────────────────────────────────────────
 export const deliveryTrips = pgTable("delivery_trips", {
@@ -2781,7 +2801,14 @@ export const deliveryTrips = pgTable("delivery_trips", {
 	updated_at: timestamp("updated_at")
 		.defaultNow()
 		.$onUpdateFn(() => new Date()),
-});
+}, (table) => ({
+	driverStatusIdx: index("idx_delivery_trips_driver_status").on(
+		table.driver_id,
+		table.status,
+	),
+	routeIdIdx: index("idx_delivery_trips_route_id").on(table.route_id),
+	statusIdx: index("idx_delivery_trips_status").on(table.status),
+}));
 
 export const deliveryStops = pgTable("delivery_stops", {
 	id: serial("id").primaryKey(),
@@ -2797,7 +2824,14 @@ export const deliveryStops = pgTable("delivery_stops", {
 	comments: text("comments"),
 	created_at: timestamp("created_at").defaultNow(),
 	resolved_at: timestamp("resolved_at"),
-});
+}, (table) => ({
+	tripStatusIdx: index("idx_delivery_stops_trip_status").on(
+		table.trip_id,
+		table.status,
+	),
+	customerIdIdx: index("idx_delivery_stops_customer_id").on(table.customer_id),
+	orderIdIdx: index("idx_delivery_stops_order_id").on(table.order_id),
+}));
 
 export const tripStops = pgTable("trip_stops", {
 	id: serial("id").primaryKey(),
@@ -2814,7 +2848,13 @@ export const tripStops = pgTable("trip_stops", {
 	departure_time: timestamp("departure_time"),
 	created_at: timestamp("created_at").defaultNow(),
 	resolved_at: timestamp("resolved_at"),
-});
+}, (table) => ({
+	tripStatusIdx: index("idx_trip_stops_trip_status").on(
+		table.trip_id,
+		table.status,
+	),
+	customerIdIdx: index("idx_trip_stops_customer_id").on(table.customer_id),
+}));
 
 // ── Approvals ─────────────────────────────────────────────────────────────────
 export const approvals = pgTable("approvals", {

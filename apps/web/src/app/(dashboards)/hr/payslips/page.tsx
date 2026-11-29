@@ -27,7 +27,6 @@ import {
 	TableHeader,
 	TableRow,
 } from "@evaluna/ui/components/table";
-import { jsPDF } from "jspdf";
 import {
 	ArrowLeft,
 	Building2,
@@ -50,6 +49,7 @@ import Link from "next/link";
 import { useLocale } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { useDebounce } from "@/hooks/use-debounce";
 import { PageTransition } from "@/lib/animations";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -72,6 +72,7 @@ export default function HRPayslipsPage() {
 		new Date().toISOString().substring(0, 7),
 	);
 	const [searchTerm, setSearchTerm] = useState<string>("");
+	const debouncedSearch = useDebounce(searchTerm, 300);
 
 	// Modal Preview & Print State
 	const [selectedPayslip, setSelectedPayslip] = useState<any>(null);
@@ -86,7 +87,7 @@ export default function HRPayslipsPage() {
 		refetch,
 	} = trpc.payslip.getGeneratedPayslips.useQuery({
 		month: selectedMonth,
-		search: searchTerm.trim() || undefined,
+		search: debouncedSearch.trim() || undefined,
 	});
 
 	// Month Navigation Helpers
@@ -136,7 +137,10 @@ export default function HRPayslipsPage() {
 	const handleDownloadPDF = async (p: any) => {
 		setIsPdfGenerating(true);
 		try {
-			const autoTableModule = await import("jspdf-autotable");
+			const [{ jsPDF }, autoTableModule] = await Promise.all([
+				import("jspdf"),
+				import("jspdf-autotable"),
+			]);
 			const autoTable = autoTableModule.default;
 
 			const doc = new jsPDF({ orientation: "p", unit: "mm", format: "a4" });

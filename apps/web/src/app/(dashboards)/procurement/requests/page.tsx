@@ -41,6 +41,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useDebounce } from "@/hooks/use-debounce";
 import { PageTransition } from "@/lib/animations";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -49,12 +50,13 @@ export default function PurchaseRequestsPage() {
 	const utils = trpc.useUtils();
 
 	const [searchQuery, setSearchQuery] = useState("");
+	const debouncedSearch = useDebounce(searchQuery, 300);
 	const [statusFilter, setStatusFilter] = useState("all");
 
 	// Queries
 	const { data: requests, isLoading: requestsLoading } =
 		trpc.procurement.listRequests.useQuery({
-			search: searchQuery || undefined,
+			search: debouncedSearch || undefined,
 		});
 
 	const { data: kpis } = trpc.procurement.getProcurementKpis.useQuery();
