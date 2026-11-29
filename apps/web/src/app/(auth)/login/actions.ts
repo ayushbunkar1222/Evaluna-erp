@@ -403,9 +403,9 @@ export async function login(formData: FormData) {
 		return { success: false, error: "invalid-credentials" };
 	}
 
-	// Strict server-side verification barrier:
-	// If the user's email is not verified, terminate session immediately and require verification
-	if (!user.emailVerified) {
+	// Server-side verification check:
+	// Bypass verification check for internal @evaluna organization accounts
+	if (!user.emailVerified && !isEvalunaAccount) {
 		try {
 			await auth.api.signOut({ headers: reqHeaders });
 		} catch {}

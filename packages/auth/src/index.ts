@@ -69,7 +69,7 @@ export function createAuth({
 
 		emailAndPassword: {
 			enabled: true,
-			requireEmailVerification: true,
+			requireEmailVerification: false,
 			minPasswordLength: 8,
 			password: {
 				hash: async (password: string) => {
