@@ -14,16 +14,12 @@ export async function GET(req: Request) {
 	const res = await handler(req);
 	const url = req.url;
 
-	// Edge-cache public catalog, categories, slab-pricing, and static reference data on Vercel CDN
-	// This reduces Vercel Serverless Function invocations and Neon DB reads by over 95%
+	// Edge-cache static/slow-changing reference data aggressively (5 min)
 	if (
 		res.status === 200 &&
-		(url.includes("pos.catalog") ||
-			url.includes("customer.browseProducts") ||
-			url.includes("categories.list") ||
+		(url.includes("categories.list") ||
 			url.includes("branches.list") ||
 			url.includes("delivery.listRoutes") ||
-			url.includes("discounts.listDailyOffers") ||
 			url.includes("slabPricing.getByProductId") ||
 			url.includes("barcodes.listByProduct"))
 	) {
@@ -38,6 +34,28 @@ export async function GET(req: Request) {
 		res.headers.set(
 			"Vercel-CDN-Cache-Control",
 			"public, s-maxage=300, stale-while-revalidate=1800",
+		);
+	}
+
+	// Edge-cache product catalog with a very short TTL so new items appear within seconds
+	// (10s CDN cache + 30s stale-while-revalidate = background refresh, never stale > 40s)
+	if (
+		res.status === 200 &&
+		(url.includes("pos.catalog") ||
+			url.includes("customer.browseProducts") ||
+			url.includes("discounts.listDailyOffers"))
+	) {
+		res.headers.set(
+			"Cache-Control",
+			"public, max-age=0, s-maxage=10, stale-while-revalidate=30",
+		);
+		res.headers.set(
+			"CDN-Cache-Control",
+			"public, s-maxage=10, stale-while-revalidate=30",
+		);
+		res.headers.set(
+			"Vercel-CDN-Cache-Control",
+			"public, s-maxage=10, stale-while-revalidate=30",
 		);
 	}
 

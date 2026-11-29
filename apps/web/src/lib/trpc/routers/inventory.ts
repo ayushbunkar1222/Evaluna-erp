@@ -44,6 +44,7 @@ import {
 } from "@/lib/trpc/init";
 import { toBilingualProductName } from "@/lib/utils/hindi-transliteration";
 import { resolveStaffId } from "../util/audit";
+import { invalidateBrowseProductsCache } from "./customer";
 import { ensureSlabPricingTable } from "./slab-pricing";
 
 export const inventoryRouter = router({
@@ -526,6 +527,11 @@ export const inventoryRouter = router({
 						notifErr,
 					);
 				}
+
+				// Also invalidate server-side browse cache so customer dashboard sees updated stock/price immediately
+				try {
+					invalidateBrowseProductsCache();
+				} catch (_) {}
 
 				return { success: true };
 			});
@@ -1302,6 +1308,10 @@ export const inventoryRouter = router({
 						category: input.category || "General",
 						user_uid: ctx.user.id,
 						unit: input.unit || "Pcs",
+						// Ensure product is immediately visible in Sales POS and Customer dashboard
+						visibility_level: "global",
+						is_hidden: false,
+						is_deleted: false,
 					})
 					.returning();
 
@@ -1332,6 +1342,11 @@ export const inventoryRouter = router({
 						total_cost: (costVal * input.initialStock).toString(),
 					});
 				}
+
+				// 4. Clear server-side browse cache so customer dashboard picks up new product immediately
+				try {
+					invalidateBrowseProductsCache();
+				} catch (_) {}
 
 				return {
 					success: true,

@@ -353,6 +353,7 @@ function POSContent() {
 	// State declarations
 	const [cart, setCart] = useState<any[]>([]);
 	const [search, setSearch] = useState("");
+	const [debouncedSearch, setDebouncedSearch] = useState("");
 	const [selectedCategory, setSelectedCategory] = useState<string>("all");
 	const [isOffline, setIsOffline] = useState(false);
 	const [customerModalOpen, setCustomerModalOpen] = useState(
@@ -455,6 +456,12 @@ function POSContent() {
 		}
 	}, [returnUrlParam, completedOrderIdParam]);
 
+	// 150ms debounce on search to prevent running filter on every keystroke
+	useEffect(() => {
+		const timer = setTimeout(() => setDebouncedSearch(search), 150);
+		return () => clearTimeout(timer);
+	}, [search]);
+
 	// Queries
 	const { data: fetchedCompletedOrder } = trpc.orders.get.useQuery(
 		{ id: completedOrderId ?? 0 },
@@ -467,10 +474,10 @@ function POSContent() {
 	);
 
 	const { data: catalog, isLoading } = trpc.pos.catalog.useQuery(undefined, {
-		staleTime: 5 * 60 * 1000, // 5 minutes client cache for zero compute cost & instant rendering
+		staleTime: 30 * 1000, // 30 seconds — allows fresh products to appear quickly
 		gcTime: 15 * 60 * 1000,
-		refetchOnWindowFocus: false,
-		refetchOnMount: false,
+		refetchOnWindowFocus: true, // Re-fetch when salesperson switches tabs/windows (e.g. after warehouse adds items)
+		refetchOnMount: true,
 	});
 
 	const [effectiveCatalog, setEffectiveCatalog] = useState<any[]>([]);
@@ -499,6 +506,26 @@ function POSContent() {
 	const displayCatalog = useMemo(
 		() => (effectiveCatalog.length > 0 ? effectiveCatalog : catalog || []),
 		[effectiveCatalog, catalog],
+	);
+
+	// Pre-compute search key ONCE when catalog loads — avoids running regex on every keystroke
+	const searchableCatalog = useMemo(
+		() =>
+			displayCatalog.map((p: any) => ({
+				...p,
+				_searchKey: [
+					p.name || "",
+					getLocalizedProductName(p.name || "", "hi"),
+					p.description || "",
+					p.sku || "",
+					p.barcode || "",
+					p.category || "",
+					String(p.id),
+				]
+					.join(" ")
+					.toLowerCase(),
+			})),
+		[displayCatalog],
 	);
 
 	// Mutations
@@ -1282,54 +1309,35 @@ function POSContent() {
 	}, [displayCatalog]);
 
 	const filteredCatalog = useMemo(() => {
-		if (!displayCatalog) return [];
-		let result = displayCatalog;
+		if (!searchableCatalog) return [];
+		let result = searchableCatalog;
 		if (selectedCategory !== "all") {
-			result = result.filter((p) => p.category === selectedCategory);
+			result = result.filter((p: any) => p.category === selectedCategory);
 		}
-		if (search.trim()) {
-			const rawQ = search.trim();
+		if (debouncedSearch.trim()) {
+			const rawQ = debouncedSearch.trim();
 			const q = rawQ.toLowerCase();
 			const numericQ = rawQ.replace(/[^0-9]/g, "");
 
-			result = result.filter((p) => {
-				const localizedName = getLocalizedProductName(
-					p.name || "",
-					"hi",
-				).toLowerCase();
-				const nameLower = (p.name || "").toLowerCase();
-				const descLower = (p.description || "").toLowerCase();
-				const skuLower = (p.sku || "").toLowerCase();
-				const barcodeLower = (p.barcode || "").toLowerCase();
-				const catLower = (p.category || "").toLowerCase();
-				const idStr = String(p.id);
-
-				// Fast Number Code Match
+			result = result.filter((p: any) => {
+				// Fast numeric ID match
 				if (
 					numericQ &&
-					(idStr === numericQ || `#${idStr}` === q || `p-${idStr}` === q)
+					(String(p.id) === numericQ ||
+						`#${p.id}` === q ||
+						`p-${p.id}` === q)
 				) {
 					return true;
 				}
 
-				// Check full text or localized Hindi match
-				if (
-					nameLower.includes(q) ||
-					localizedName.includes(q) ||
-					descLower.includes(q) ||
-					skuLower.includes(q) ||
-					barcodeLower.includes(q) ||
-					catLower.includes(q)
-				) {
-					return true;
-				}
+				// Use pre-computed _searchKey for instant substring match
+				if (p._searchKey.includes(q)) return true;
 
-				// Word token matching for space-separated search terms
+				// Word token matching for multi-word queries
 				const searchTokens = q.split(/\s+/).filter(Boolean);
 				if (searchTokens.length > 1) {
-					const combinedHaystack = `${nameLower} ${localizedName} ${descLower} ${skuLower} ${barcodeLower} ${catLower}`;
-					return searchTokens.every((token) =>
-						combinedHaystack.includes(token),
+					return searchTokens.every((token: string) =>
+						p._searchKey.includes(token),
 					);
 				}
 
@@ -1337,7 +1345,7 @@ function POSContent() {
 			});
 		}
 		return result;
-	}, [catalog, search, selectedCategory]);
+	}, [searchableCatalog, debouncedSearch, selectedCategory]);
 
 	if (lastCompletedOrder) {
 		const handleClose = () => {

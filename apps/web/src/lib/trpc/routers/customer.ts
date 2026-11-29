@@ -12,7 +12,7 @@ import {
 } from "@evaluna/db/schema";
 import { TRPCError } from "@trpc/server";
 import { endOfDay, startOfDay } from "date-fns";
-import { and, asc, count, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { notifyStockChanged } from "@/lib/inventory/stock-event-bus";
 import { notifyCustomerOrderPlaced } from "@/lib/notification-service";
@@ -570,11 +570,12 @@ export const customerRouter = router({
 			let rows: any[] = [];
 			try {
 				rows = await ctx.db.query.products.findMany({
-					where: (p, { and, eq, ilike }) =>
+					where: (p, { and, eq, ilike, or, isNull }) =>
 						and(
-							eq(p.is_deleted, false),
-							eq(p.is_hidden, false),
-							eq(p.visibility_level, "global"),
+							or(eq(p.is_deleted, false), isNull(p.is_deleted)),
+							or(eq(p.is_hidden, false), isNull(p.is_hidden)),
+							// Accept 'global' OR NULL visibility (backward compat with pre-existing products)
+							or(eq(p.visibility_level, "global"), isNull(p.visibility_level)),
 							input?.search ? ilike(p.name, `%${input.search}%`) : undefined,
 							input?.category ? eq(p.category, input.category) : undefined,
 						),
