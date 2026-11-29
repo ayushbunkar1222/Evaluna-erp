@@ -251,9 +251,15 @@ export default async function middleware(request: NextRequest) {
 		);
 	}
 
-	// 3.5. Strict Email Verification Barrier
-	// Users with unverified emails must not establish access to ERP operations
-	const isEmailVerified = Boolean(sessionData.user?.emailVerified);
+	// 3.5. Email Verification Check
+	// Bypass verification check for internal @evaluna staff and preset demo accounts
+	const userEmail = (sessionData.user?.email || "").toLowerCase().trim();
+	const isOrgAccount =
+		userEmail.endsWith("@evaluna.dev") ||
+		userEmail.endsWith("@evaluna.com") ||
+		userEmail === "customer@evaluna.com";
+
+	const isEmailVerified = Boolean(sessionData.user?.emailVerified) || isOrgAccount;
 	if (!isEmailVerified) {
 		// If already on /verify-email, let them complete verification
 		if (pathname === "/verify-email") {
@@ -272,9 +278,7 @@ export default async function middleware(request: NextRequest) {
 
 	// 3.6. Mandatory Two-Factor Authentication (2FA) Barrier
 	// Non-seed sessions must complete 2FA verification before accessing ERP routes
-	const userEmail = (sessionData.user?.email || "").toLowerCase().trim();
-	const isSeedAccount =
-		userEmail.endsWith("@evaluna.dev") || userEmail.endsWith("@evaluna.com");
+	const isSeedAccount = isOrgAccount;
 	const deviceToken = request.cookies.get("evaluna_trusted_device")?.value;
 	const isDeviceTrusted = sessionData.user?.id
 		? verifyTrustedDeviceToken(deviceToken, sessionData.user.id)

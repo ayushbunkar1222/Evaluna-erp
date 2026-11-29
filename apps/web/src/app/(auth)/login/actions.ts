@@ -86,6 +86,7 @@ const predefinedAccounts: Record<string, string> = {
 	"choudhary.gunga@gmail.com": "customer",
 	"bundela.harrakheda@gmail.com": "customer",
 	"customer@evaluna.dev": "customer",
+	"customer@evaluna.com": "customer",
 };
 
 export async function login(formData: FormData) {
