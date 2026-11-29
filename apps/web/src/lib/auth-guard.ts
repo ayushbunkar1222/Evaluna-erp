@@ -12,8 +12,8 @@ import { auth } from "./auth";
 import { db } from "./db";
 import { getCanonicalDashboardRoute, type RoleName } from "./rbac-config";
 import {
-	type CachedSession,
-	getCachedSession,
+	type CachedSession as BaseCachedSession,
+	getCachedSessionAsync,
 	setCachedSession,
 } from "./session-cache";
 import {
@@ -146,8 +146,8 @@ export async function getAuthUser(
 
 	if (!token) return null;
 
-	// 1. Check in-memory cache
-	const cached = getCachedSession(token);
+	// 1. Check L1 in-memory + L2 Upstash Redis session cache
+	const cached = (await getCachedSessionAsync(token)) as unknown as CachedSession | undefined;
 	if (cached) {
 		if (new Date() > cached.expiresAt) return null;
 
@@ -503,7 +503,7 @@ export async function getAuthUser(
 		expiresAt: authSession.session.expiresAt,
 	};
 
-	// 7. Cache and return
-	setCachedSession(token, enriched);
+	// 7. Cache (L1 + L2 Redis) and return
+	setCachedSession(token, enriched as unknown as BaseCachedSession);
 	return enriched;
 }

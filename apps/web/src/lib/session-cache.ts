@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { invalidateCache, redisGetJson, redisSetJson } from "./cache/redis-cache";
 import type { Permission, Role } from "./permissions";
 
 /**
@@ -63,14 +65,45 @@ export const sessionCache = new SimpleCache<string, CachedSession>({
 	ttl: 1000 * 60 * 5, // 5 minutes TTL
 });
 
+const SESSION_TTL_SECONDS = 300; // 5 minutes
+
+function sessionRedisKey(token: string): string {
+	// Hash token so raw session tokens are never stored as plaintext Redis keys
+	const digest = createHash("sha256").update(token).digest("hex").slice(0, 32);
+	return `session:${digest}`;
+}
+
 export function getCachedSession(token: string): CachedSession | undefined {
 	return sessionCache.get(token);
 }
 
+export async function getCachedSessionAsync(
+	token: string,
+): Promise<CachedSession | undefined> {
+	const l1 = sessionCache.get(token);
+	if (l1) return l1;
+
+	const l2 = await redisGetJson<CachedSession>(sessionRedisKey(token));
+	if (!l2) return undefined;
+
+	const hydrated: CachedSession = {
+		...l2,
+		expiresAt: new Date(l2.expiresAt),
+	};
+	if (new Date() > hydrated.expiresAt) {
+		void invalidateCache(sessionRedisKey(token));
+		return undefined;
+	}
+	sessionCache.set(token, hydrated);
+	return hydrated;
+}
+
 export function setCachedSession(token: string, session: CachedSession): void {
 	sessionCache.set(token, session);
+	redisSetJson(sessionRedisKey(token), session, SESSION_TTL_SECONDS);
 }
 
 export function invalidateCachedSession(token: string): void {
 	sessionCache.delete(token);
+	void invalidateCache(sessionRedisKey(token));
 }

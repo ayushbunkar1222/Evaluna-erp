@@ -14,6 +14,11 @@ import { TRPCError } from "@trpc/server";
 import { endOfDay, startOfDay } from "date-fns";
 import { and, asc, count, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import {
+	cachedQuery,
+	clearMemoryCacheByPrefix,
+	invalidateCache,
+} from "@/lib/cache/redis-cache";
 import { notifyStockChanged } from "@/lib/inventory/stock-event-bus";
 import { notifyCustomerOrderPlaced } from "@/lib/notification-service";
 import { findMatchingSlab } from "@/lib/pricing/slab-pricing";
@@ -31,12 +36,14 @@ import { ensureSlabPricingTable } from "./slab-pricing";
 
 export { ensureProductImageColumns };
 
-// ── In-memory micro-cache for public product catalog queries (reduces DB hits on Vercel) ──
-const BROWSE_CACHE_TTL_MS = 60 * 1000; // 60 seconds (invalidated immediately on stock/product mutations)
-const browseProductsCache = new Map<string, { timestamp: number; data: any }>();
+// ── L1 + L2 Redis cache for public product catalog queries (reduces DB hits & CPU on Vercel) ──
+const BROWSE_CACHE_PREFIX = "catalog:browse:";
+const BROWSE_DEFAULT_KEY = `${BROWSE_CACHE_PREFIX}all:all`;
+const BROWSE_CACHE_TTL_SECONDS = 120; // 2 min (invalidated immediately on stock/product mutations)
 
 export function invalidateBrowseProductsCache() {
-	browseProductsCache.clear();
+	clearMemoryCacheByPrefix(BROWSE_CACHE_PREFIX);
+	void invalidateCache(BROWSE_DEFAULT_KEY);
 }
 
 export type StockStatusTier =
@@ -557,15 +564,11 @@ export const customerRouter = router({
 				.optional(),
 		)
 		.query(async ({ ctx, input }) => {
-			const cacheKey = `${input?.search || ""}:${input?.category || ""}`;
-			const cached = browseProductsCache.get(cacheKey);
-			if (cached && Date.now() - cached.timestamp < BROWSE_CACHE_TTL_MS) {
-				return cached.data;
-			}
-
-			await ensureProductImageColumns(ctx.db);
-			await autoRecoverMissingProductImages(ctx.db);
-			await ensureSlabPricingTable(ctx.db);
+			const cacheKey = `${BROWSE_CACHE_PREFIX}${input?.search || "all"}:${input?.category || "all"}`;
+			return cachedQuery(cacheKey, BROWSE_CACHE_TTL_SECONDS, async () => {
+				await ensureProductImageColumns(ctx.db);
+				await autoRecoverMissingProductImages(ctx.db);
+				await ensureSlabPricingTable(ctx.db);
 
 			let rows: any[] = [];
 			try {
@@ -842,12 +845,8 @@ export const customerRouter = router({
 				return a.name.localeCompare(b.name);
 			});
 
-			browseProductsCache.set(cacheKey, {
-				timestamp: Date.now(),
-				data: sorted,
-			});
-
 			return sorted;
+			});
 		}),
 
 	// ── Persistent Customer Shopping Cart ─────────────────────────────────────

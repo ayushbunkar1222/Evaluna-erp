@@ -71,6 +71,30 @@ async function upstashCommand<T = unknown>(
 	}
 }
 
+export async function redisGetJson<T>(key: string): Promise<T | null> {
+	if (isTestEnv()) return null;
+	const raw = await upstashCommand<string>(["GET", key]);
+	if (typeof raw !== "string") return null;
+	try {
+		return JSON.parse(raw) as T;
+	} catch {
+		return null;
+	}
+}
+
+export function redisSetJson(
+	key: string,
+	value: unknown,
+	ttlSeconds: number,
+): void {
+	if (isTestEnv()) return;
+	try {
+		void upstashCommand(["SET", key, JSON.stringify(value), "EX", ttlSeconds]);
+	} catch {
+		// Non-fatal
+	}
+}
+
 export async function cachedQuery<T>(
 	key: string,
 	ttlSeconds: number,
@@ -87,29 +111,26 @@ export async function cachedQuery<T>(
 	}
 
 	// 2. L2 Upstash Redis Cache (~1-5ms cross-lambda)
-	const redisRaw = await upstashCommand<string>(["GET", key]);
-	if (typeof redisRaw === "string") {
-		try {
-			const parsed = JSON.parse(redisRaw) as T;
-			setMemoryCache(key, parsed, Math.min(ttlSeconds, 60));
-			return parsed;
-		} catch {
-			// Ignore malformed cache payload and fall through to DB
-		}
+	const redisHit = await redisGetJson<T>(key);
+	if (redisHit !== null) {
+		setMemoryCache(key, redisHit, Math.min(ttlSeconds, 60));
+		return redisHit;
 	}
 
 	// 3. Origin DB Fetch + Populate L1 & L2
 	const fresh = await fetcher();
 	setMemoryCache(key, fresh, ttlSeconds);
-
-	// Fire-and-forget Redis write (don't block response)
-	try {
-		void upstashCommand(["SET", key, JSON.stringify(fresh), "EX", ttlSeconds]);
-	} catch {
-		// Non-fatal
-	}
+	redisSetJson(key, fresh, ttlSeconds);
 
 	return fresh;
+}
+
+export function clearMemoryCacheByPrefix(prefix: string): void {
+	for (const key of memoryCache.keys()) {
+		if (key.startsWith(prefix)) {
+			memoryCache.delete(key);
+		}
+	}
 }
 
 export async function invalidateCache(...keys: string[]): Promise<void> {
