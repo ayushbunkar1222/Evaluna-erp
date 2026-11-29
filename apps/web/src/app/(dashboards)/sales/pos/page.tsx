@@ -509,22 +509,22 @@ function POSContent() {
 		[effectiveCatalog, catalog],
 	);
 
-	// Pre-compute search key ONCE when catalog loads — avoids running regex on every keystroke
+	// Pre-compute search key ONCE when catalog loads — prioritizes product name, Hindi name, SKU, Barcode, ID
+	// Note: Category is excluded from name search so typing "Besan" only matches Besan products, not every product in "Dal, Chawal, Besan" category.
 	const searchableCatalog = useMemo(
 		() =>
 			displayCatalog.map((p: any) => ({
 				...p,
-				_searchKey: [
+				_nameKey: [
 					p.name || "",
 					getLocalizedProductName(p.name || "", "hi"),
-					p.description || "",
 					p.sku || "",
 					p.barcode || "",
-					p.category || "",
 					String(p.id),
 				]
 					.join(" ")
 					.toLowerCase(),
+				_categoryKey: (p.category || "").toLowerCase(),
 			})),
 		[displayCatalog],
 	);
@@ -1358,7 +1358,8 @@ function POSContent() {
 			const q = rawQ.toLowerCase();
 			const numericQ = rawQ.replace(/[^0-9]/g, "");
 
-			result = result.filter((p: any) => {
+			// First priority: Filter products whose name, Hindi name, SKU, Barcode, or ID matches
+			const matchesName = result.filter((p: any) => {
 				// Fast numeric ID match
 				if (
 					numericQ &&
@@ -1369,19 +1370,26 @@ function POSContent() {
 					return true;
 				}
 
-				// Use pre-computed _searchKey for instant substring match
-				if (p._searchKey.includes(q)) return true;
+				if (p._nameKey.includes(q)) return true;
 
-				// Word token matching for multi-word queries
+				// Word token matching for multi-word queries against name/sku/barcode
 				const searchTokens = q.split(/\s+/).filter(Boolean);
 				if (searchTokens.length > 1) {
 					return searchTokens.every((token: string) =>
-						p._searchKey.includes(token),
+						p._nameKey.includes(token),
 					);
 				}
 
 				return false;
 			});
+
+			// If name-matching products are found, return ONLY those (e.g. typing "Besan" returns Besan Khulla, Besan 500g, NOT Chawal/Maida)
+			if (matchesName.length > 0) {
+				return matchesName;
+			}
+
+			// Fallback: If no product name matches, check if user explicitly searched for an exact category
+			result = result.filter((p: any) => p._categoryKey.includes(q));
 		}
 		return result;
 	}, [searchableCatalog, debouncedSearch, selectedCategory]);

@@ -790,20 +790,20 @@ export default function StockPage() {
 	// and server-side inside inventory.addItem on submit.
 	const duplicateMatch = localDuplicateMatch || null;
 
-	// Pre-compute search index ONCE when rawItems load
+	// Pre-compute search index ONCE when rawItems load — product name prioritized over category
 	const searchableRawItems = useMemo(
 		() =>
 			rawItems.map((item: any) => ({
 				...item,
-				_searchKey: [
+				_nameKey: [
 					item.product || "",
 					item.sku || "",
 					item.barcode || "",
-					item.category || "",
 					String(item.productId || item.id || ""),
 				]
 					.join(" ")
 					.toLowerCase(),
+				_categoryKey: (item.category || "").toLowerCase(),
 			})),
 		[rawItems],
 	);
@@ -814,11 +814,18 @@ export default function StockPage() {
 		if (debouncedSearchQuery.trim()) {
 			const q = debouncedSearchQuery.toLowerCase().trim();
 			const tokens = q.split(/\s+/).filter(Boolean);
-			items = items.filter((item: any) =>
+			const matchesName = items.filter((item: any) =>
 				tokens.length > 1
-					? tokens.every((t) => item._searchKey.includes(t))
-					: item._searchKey.includes(q),
+					? tokens.every((t) => item._nameKey.includes(t))
+					: item._nameKey.includes(q),
 			);
+
+			if (matchesName.length > 0) {
+				items = matchesName;
+			} else {
+				// Fallback to category match if no item name matches
+				items = items.filter((i: any) => i._categoryKey.includes(q));
+			}
 		}
 		if (selectedCategory !== "all") {
 			items = items.filter((i: any) => i.category === selectedCategory);

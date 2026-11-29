@@ -404,14 +404,15 @@ export default function CustomerProductsPage() {
 		return Array.from(set).sort();
 	}, [products]);
 
-	// Pre-compute search index ONCE when catalog loads
+	// Pre-compute search index ONCE when catalog loads — name prioritized over category
 	const searchableProducts = useMemo(
 		() =>
 			(products ?? []).map((p: any) => ({
 				...p,
-				_searchKey: [p.name || "", p.description || "", p.sku || "", p.category || "", String(p.id)]
+				_nameKey: [p.name || "", p.description || "", p.sku || "", String(p.id)]
 					.join(" ")
 					.toLowerCase(),
+				_categoryKey: (p.category || "").toLowerCase(),
 			})),
 		[products],
 	);
@@ -425,11 +426,18 @@ export default function CustomerProductsPage() {
 		if (debouncedSearch.trim()) {
 			const q = debouncedSearch.trim().toLowerCase();
 			const tokens = q.split(/\s+/).filter(Boolean);
-			list = list.filter((p: any) =>
+			const matchesName = list.filter((p: any) =>
 				tokens.length > 1
-					? tokens.every((t) => p._searchKey.includes(t))
-					: p._searchKey.includes(q),
+					? tokens.every((t) => p._nameKey.includes(t))
+					: p._nameKey.includes(q),
 			);
+
+			if (matchesName.length > 0) {
+				return matchesName;
+			}
+
+			// Fallback to category match if no product name matches
+			list = list.filter((p: any) => p._categoryKey.includes(q));
 		}
 		return list;
 	}, [searchableProducts, category, debouncedSearch]);
