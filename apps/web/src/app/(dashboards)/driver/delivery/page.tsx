@@ -3138,6 +3138,37 @@ export default function DriverLiveDeliveryPage() {
 											</Button>
 										</div>
 
+										{/* Quick Short-Payment Mode Helper Buttons */}
+										<div className="flex items-center gap-1.5 pt-1">
+											<span className="text-[11px] font-semibold text-muted-foreground mr-1">
+												{locale === "hi" ? "कम भुगतान (उधार):" : "Short Payment / Credit:"}
+											</span>
+											{[1, 2, 5, 10, 20, 50].map((lessAmt) => (
+												<button
+													key={lessAmt}
+													type="button"
+													onClick={() => {
+														const targetCash = Math.max(0, finalTotal - lessAmt);
+														setCashAmount(targetCash);
+														setOnlineAmount(0);
+														setPaymentDifferenceCategory(
+															locale === "hi"
+																? `₹${lessAmt} कम दिया (Customer paid ₹${lessAmt} less)`
+																: `Customer paid ₹${lessAmt} less`,
+														);
+														setPaymentDifferenceReason(
+															locale === "hi"
+																? `ग्राहक ने ₹${lessAmt} कम दिए (खुले पैसे नहीं थे / बाद में देंगे)`
+																: `Customer did not have ₹${lessAmt} change / promised to pay later`,
+														);
+													}}
+													className="rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-900 transition-colors hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200"
+												>
+													-₹{lessAmt}
+												</button>
+											))}
+										</div>
+
 										<div className="grid grid-cols-2 gap-3 pt-1">
 											<div className="space-y-1">
 												<Label className="text-muted-foreground text-[11px] font-semibold">
@@ -3210,6 +3241,7 @@ export default function DriverLiveDeliveryPage() {
 												<div className="flex flex-wrap gap-1.5">
 													{(remainingBalance > 0
 														? [
+																"खुले ₹4 नहीं थे (Change issue)",
 																"उधार (Customer promised payment later)",
 																"Customer did not have sufficient cash",
 																"Customer did not have change (खुले पैसे नहीं थे)",
