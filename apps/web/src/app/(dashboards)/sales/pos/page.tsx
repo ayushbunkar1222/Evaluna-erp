@@ -627,6 +627,7 @@ function POSContent() {
 			setExtraChargesAmount(0);
 			setExtraChargesReason("");
 			setCustomBillDate("");
+			setResumedOrderId(null);
 
 			// Optimistically deduct sold quantities from in-memory & local POS catalog (0 catalog refetch compute!)
 			const soldMap = new Map<number, number>();
@@ -691,6 +692,7 @@ function POSContent() {
 			setExtraChargesReason("");
 			setCustomerDetails({});
 			setCustomerModalOpen(true);
+			setResumedOrderId(null);
 			utils.orders.list.invalidate();
 		},
 		onError: (err) => {
@@ -1284,8 +1286,7 @@ function POSContent() {
 		setLastPayments(payments);
 		checkoutMutation.mutate({
 			idempotencyKey: checkoutIdempotencyKeyRef.current,
-			existingOrderId:
-				resumedOrderId ?? (resumeId ? Number(resumeId) : undefined),
+			existingOrderId: resumedOrderId ?? undefined,
 			customerId: customer?.customerId || customerDetails?.customerId,
 			items: cart.map((c) => ({
 				productId: c.id,
