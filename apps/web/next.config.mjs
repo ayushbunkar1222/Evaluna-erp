@@ -30,6 +30,18 @@ const withPWA = withPWAInit({
 				},
 			},
 			{
+				// Cache Cloudinary CDN images directly in browser CacheStorage for 30 days (0 Vercel/Neon compute)
+				urlPattern: /^https:\/\/res\.cloudinary\.com\//i,
+				handler: "CacheFirst",
+				options: {
+					cacheName: "cloudinary-images-cache",
+					expiration: {
+						maxEntries: 500,
+						maxAgeSeconds: 60 * 60 * 24 * 30, // 30 days
+					},
+				},
+			},
+			{
 				// Cache product catalog images in client disk CacheStorage for 30 days
 				// Prevents re-downloading images and saves 100% bandwidth & DB read units on repeat loads
 				urlPattern: /\/api\/products\/images\//i,

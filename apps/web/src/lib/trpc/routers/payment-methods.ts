@@ -1,8 +1,11 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod/v4";
+import { cachedQuery, invalidateCache } from "@/lib/cache/redis-cache";
 import { db } from "@/lib/db";
 import { paymentMethods } from "@/lib/db/schema";
 import { protectedProcedure, router } from "../init";
+
+const PAYMENT_METHODS_CACHE_KEY = "payment_methods:list";
 
 const paymentMethodSchema = z.object({
 	id: z.number(),
@@ -23,7 +26,9 @@ export const paymentMethodsRouter = router({
 		.input(z.void())
 		.output(z.array(paymentMethodSchema))
 		.query(async () => {
-			return db.select().from(paymentMethods);
+			return cachedQuery(PAYMENT_METHODS_CACHE_KEY, 600, () =>
+				db.select().from(paymentMethods),
+			);
 		}),
 
 	create: protectedProcedure
@@ -42,6 +47,7 @@ export const paymentMethodsRouter = router({
 				.insert(paymentMethods)
 				.values({ name: input.name.trim() })
 				.returning();
+			await invalidateCache(PAYMENT_METHODS_CACHE_KEY);
 			return data;
 		}),
 
@@ -62,6 +68,7 @@ export const paymentMethodsRouter = router({
 				.set({ name: input.name.trim() })
 				.where(eq(paymentMethods.id, input.id))
 				.returning();
+			await invalidateCache(PAYMENT_METHODS_CACHE_KEY);
 			return data;
 		}),
 
@@ -78,6 +85,7 @@ export const paymentMethodsRouter = router({
 		.output(z.object({ success: z.boolean() }))
 		.mutation(async ({ input }) => {
 			await db.delete(paymentMethods).where(eq(paymentMethods.id, input.id));
+			await invalidateCache(PAYMENT_METHODS_CACHE_KEY);
 			return { success: true };
 		}),
 });

@@ -12,6 +12,7 @@ import {
 import { endOfDay, format, startOfDay, subDays, subMonths } from "date-fns";
 import { and, count, desc, eq, gte, lte, sql, sum } from "drizzle-orm";
 import { z } from "zod";
+import { cachedQuery } from "@/lib/cache/redis-cache";
 import { db } from "@/lib/db";
 import { protectedProcedure, router } from "../init";
 
@@ -20,6 +21,7 @@ export const dashboardRouter = router({
 		.input(z.object({ branch_id: z.number().optional() }))
 		.query(async ({ input }) => {
 			const { branch_id } = input;
+			return cachedQuery(`dashboard:kpis:${branch_id ?? "all"}`, 60, async () => {
 			const now = new Date();
 			const todayStart = startOfDay(now);
 			const todayEnd = endOfDay(now);
@@ -544,10 +546,10 @@ export const dashboardRouter = router({
 				cashCollection,
 				managerTasks,
 			};
+			});
 		}),
 
 	listBranches: protectedProcedure.query(async () => {
-		const allBranches = await db.select().from(branches);
-		return allBranches;
+		return cachedQuery("branches:list", 600, () => db.select().from(branches));
 	}),
 });

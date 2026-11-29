@@ -1,13 +1,16 @@
 import { branches, branchInventory, products } from "@evaluna/db/schema";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { cachedQuery, invalidateCache } from "@/lib/cache/redis-cache";
 import { db } from "@/lib/db";
 import { protectedProcedure, router } from "../init";
 import { unstable_cache, revalidateTag } from "next/cache";
 
+const BRANCHES_CACHE_KEY = "branches:list";
+
 /**
  * Server Cache: Branches List
- * Cached for 1 hour (3600s) on Vercel RAM.
+ * Cached in Upstash Redis L2 (when configured) + unstable_cache L1.
  * Drops DB roundtrips to 0 for branch switchers, header badges, and dropdowns.
  */
 export const getCachedBranches = unstable_cache(
@@ -21,7 +24,7 @@ export const getCachedBranches = unstable_cache(
 export const branchesRouter = router({
 	/** List all branches */
 	list: protectedProcedure.input(z.void()).query(async () => {
-		return getCachedBranches();
+		return cachedQuery(BRANCHES_CACHE_KEY, 600, () => getCachedBranches());
 	}),
 
 	/** Create a new branch */
@@ -57,6 +60,7 @@ export const branchesRouter = router({
 			try {
 				revalidateTag("branches");
 			} catch {}
+			await invalidateCache(BRANCHES_CACHE_KEY);
 
 			return result[0];
 		}),
@@ -116,6 +120,7 @@ export const branchesRouter = router({
 			try {
 				revalidateTag("branches");
 			} catch {}
+			await invalidateCache(BRANCHES_CACHE_KEY);
 
 			return result[0];
 		}),
@@ -136,6 +141,7 @@ export const branchesRouter = router({
 			try {
 				revalidateTag("branches");
 			} catch {}
+			await invalidateCache(BRANCHES_CACHE_KEY);
 
 			return result[0];
 		}),

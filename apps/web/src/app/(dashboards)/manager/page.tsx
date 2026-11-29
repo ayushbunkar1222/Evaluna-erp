@@ -25,7 +25,7 @@ import {
 	XCircleIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import {
 	AnimatedCard,
@@ -34,9 +34,11 @@ import {
 	StaggerList,
 } from "@/lib/animations";
 import { useTRPC } from "@/lib/trpc/client";
+import { formatCurrency } from "@/lib/utils";
 
 export default function ManagerDashboard() {
 	const t = useTranslations("manager");
+	const locale = useLocale();
 	const trpc = useTRPC();
 	const utils = trpc.useUtils();
 
@@ -72,6 +74,22 @@ export default function ManagerDashboard() {
 		staleTime: 5 * 60 * 1000,
 		refetchOnWindowFocus: false,
 	});
+	const { data: weeklyMetrics = [] } =
+		trpc.reports.getDailyBranchMetrics.useQuery(
+			{ limit: 7 },
+			{ staleTime: 5 * 60 * 1000, refetchOnWindowFocus: false },
+		);
+
+	const weeklySummary = weeklyMetrics.reduce(
+		(acc, row) => {
+			acc.orders += Number(row.total_orders || 0);
+			acc.completed += Number(row.completed_orders || 0);
+			acc.revenue += Number(row.total_revenue || 0);
+			acc.discount += Number(row.total_discount || 0);
+			return acc;
+		},
+		{ orders: 0, completed: 0, revenue: 0, discount: 0 },
+	);
 
 	// Mutations Sourced Entirely From Real DB
 	const reviewApprovalMutation = trpc.manager.reviewApproval.useMutation({
@@ -129,6 +147,46 @@ export default function ManagerDashboard() {
 					</Button>
 				</div>
 			</div>
+
+			{/* 7-Day Pre-Computed Sales Rollup (daily_branch_metrics) */}
+			{weeklyMetrics.length > 0 && (
+				<Card className="shadow-sm">
+					<CardContent className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
+						<div>
+							<p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+								7d Revenue (Rollup)
+							</p>
+							<p className="text-base font-bold text-slate-900 dark:text-slate-100">
+								{formatCurrency(weeklySummary.revenue, locale)}
+							</p>
+						</div>
+						<div>
+							<p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+								7d Orders
+							</p>
+							<p className="text-base font-bold text-slate-900 dark:text-slate-100">
+								{weeklySummary.orders}
+							</p>
+						</div>
+						<div>
+							<p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+								7d Completed
+							</p>
+							<p className="text-base font-bold text-emerald-600">
+								{weeklySummary.completed}
+							</p>
+						</div>
+						<div>
+							<p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+								7d Discounts
+							</p>
+							<p className="text-base font-bold text-slate-900 dark:text-slate-100">
+								{formatCurrency(weeklySummary.discount, locale)}
+							</p>
+						</div>
+					</CardContent>
+				</Card>
+			)}
 
 			{/* KPI Cards Grid */}
 			<div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">

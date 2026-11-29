@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { motion } from "framer-motion";
+import { useMemo } from "react";
 import { useLocale } from "next-intl";
 import {
 	AnimatedCard,
@@ -36,6 +37,23 @@ export default function ExecutiveDashboard() {
 	const { data: stats } = trpc.dashboard.getKpis.useQuery({
 		branch_id: undefined,
 	});
+	const { data: dailyMetrics = [] } = trpc.reports.getDailyBranchMetrics.useQuery(
+		{ limit: 30 },
+		{ staleTime: 5 * 60 * 1000 },
+	);
+
+	const rollupSummary = useMemo(() => {
+		return dailyMetrics.reduce(
+			(acc, row) => {
+				acc.totalOrders += Number(row.total_orders || 0);
+				acc.completedOrders += Number(row.completed_orders || 0);
+				acc.totalRevenue += Number(row.total_revenue || 0);
+				acc.totalTax += Number(row.total_tax || 0);
+				return acc;
+			},
+			{ totalOrders: 0, completedOrders: 0, totalRevenue: 0, totalTax: 0 },
+		);
+	}, [dailyMetrics]);
 
 	return (
 		<PageTransition className="container grid min-w-0 flex-1 items-start gap-4 sm:gap-6">
@@ -59,6 +77,44 @@ export default function ExecutiveDashboard() {
 					</Button>
 				</div>
 			</div>
+
+			{/* 30-Day Pre-Computed Rollup Summary (daily_branch_metrics) */}
+			{dailyMetrics.length > 0 && (
+				<Card className="border-border/50 bg-card/80 shadow-sm">
+					<CardHeader className="pb-2">
+						<CardTitle className="text-sm font-semibold">
+							30-Day Sales Rollup (Pre-Computed Metrics)
+						</CardTitle>
+						<CardDescription className="text-xs">
+							Instant summary served from daily branch metrics without full table scans
+						</CardDescription>
+					</CardHeader>
+					<CardContent className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+						<div>
+							<p className="text-xs text-muted-foreground">30d Revenue</p>
+							<p className="text-lg font-bold">
+								{formatCurrency(rollupSummary.totalRevenue, locale)}
+							</p>
+						</div>
+						<div>
+							<p className="text-xs text-muted-foreground">30d Orders</p>
+							<p className="text-lg font-bold">{rollupSummary.totalOrders}</p>
+						</div>
+						<div>
+							<p className="text-xs text-muted-foreground">Completed</p>
+							<p className="text-lg font-bold text-emerald-600">
+								{rollupSummary.completedOrders}
+							</p>
+						</div>
+						<div>
+							<p className="text-xs text-muted-foreground">30d Tax Collected</p>
+							<p className="text-lg font-bold">
+								{formatCurrency(rollupSummary.totalTax, locale)}
+							</p>
+						</div>
+					</CardContent>
+				</Card>
+			)}
 
 			{/* Stats Grid */}
 			<StaggerList

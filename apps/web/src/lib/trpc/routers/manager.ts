@@ -49,6 +49,7 @@ import {
 } from "drizzle-orm";
 import { z } from "zod";
 import { formatTime12h } from "@/lib/attendance-engine";
+import { cachedQuery } from "@/lib/cache/redis-cache";
 import { db } from "@/lib/db";
 import { protectedProcedure, router } from "../init";
 import { reverseGeocodeLocation } from "../util/attendance";
@@ -59,6 +60,10 @@ export const managerRouter = router({
 	getDashboardStats: protectedProcedure
 		.input(z.object({ branch_id: z.number().optional() }).optional())
 		.query(async ({ ctx, input }) => {
+			return cachedQuery(
+				`manager:dashboard_stats:${input?.branch_id ?? "all"}`,
+				60,
+				async () => {
 			const todayStart = new Date();
 			todayStart.setHours(0, 0, 0, 0);
 			const todayEnd = new Date();
@@ -132,6 +137,7 @@ export const managerRouter = router({
 				totalDriverCollections,
 				pendingSettlements,
 			};
+			});
 		}),
 
 	// ── 2. My Team Section (Optimized DB Query) ────────────────────────────────
