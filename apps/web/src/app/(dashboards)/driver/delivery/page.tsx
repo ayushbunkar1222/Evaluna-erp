@@ -3138,12 +3138,12 @@ export default function DriverLiveDeliveryPage() {
 											</Button>
 										</div>
 
-										{/* Quick Short-Payment Mode Helper Buttons */}
-										<div className="flex items-center gap-1.5 pt-1">
+										{/* Quick Short-Payment Mode Helper Buttons & Custom Amount Input */}
+										<div className="flex flex-wrap items-center gap-1.5 pt-1">
 											<span className="text-[11px] font-semibold text-muted-foreground mr-1">
 												{locale === "hi" ? "कम भुगतान (उधार):" : "Short Payment / Credit:"}
 											</span>
-											{[1, 2, 5, 10, 20, 50].map((lessAmt) => (
+											{[1, 2, 4, 5, 10, 20, 50].map((lessAmt) => (
 												<button
 													key={lessAmt}
 													type="button"
@@ -3167,6 +3167,38 @@ export default function DriverLiveDeliveryPage() {
 													-₹{lessAmt}
 												</button>
 											))}
+
+											{/* Custom Random Short Amount Input */}
+											<div className="flex items-center gap-1 ml-auto">
+												<span className="text-[10px] text-amber-800 dark:text-amber-300 font-bold">
+													{locale === "hi" ? "कस्टम ₹ कम:" : "Custom -₹:"}
+												</span>
+												<Input
+													type="number"
+													min="0.01"
+													step="any"
+													placeholder="₹ कम"
+													className="h-6 w-16 text-[11px] font-mono px-1 py-0 bg-white dark:bg-slate-950 border-amber-400 dark:border-amber-600 focus-visible:ring-1"
+													onChange={(e) => {
+														const customLess = Number(e.target.value);
+														if (customLess > 0) {
+															const targetCash = Math.max(0, Math.round((finalTotal - customLess) * 100) / 100);
+															setCashAmount(targetCash);
+															setOnlineAmount(0);
+															setPaymentDifferenceCategory(
+																locale === "hi"
+																	? `₹${customLess} कम दिया`
+																	: `Customer paid ₹${customLess} less`,
+															);
+															setPaymentDifferenceReason(
+																locale === "hi"
+																	? `ग्राहक ने ₹${customLess} कम दिए (बकाया / बाद में भुगतान करेंगे)`
+																	: `Customer paid ₹${customLess} less (pending balance / promised later)`,
+															);
+														}
+													}}
+												/>
+											</div>
 										</div>
 
 										<div className="grid grid-cols-2 gap-3 pt-1">
