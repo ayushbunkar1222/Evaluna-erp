@@ -187,7 +187,11 @@ const ROLE_CONFIG: Record<
 
 function BranchSwitcher({ isSuperadmin }: { isSuperadmin: boolean }) {
 	const { activeBranchId, setActiveBranchId } = useBranch();
-	const { data: branchesList } = trpc.branches.list.useQuery();
+	const { data: branchesList } = trpc.branches.list.useQuery(undefined, {
+		staleTime: 30 * 60 * 1000, // 30 minutes - branches rarely change
+		refetchOnWindowFocus: false,
+		refetchOnMount: false,
+	});
 
 	const branchName = activeBranchId
 		? branchesList?.find((b: any) => b.id === activeBranchId)?.name || "Branch"
@@ -283,7 +287,9 @@ export function AppLayout({
 	}
 
 	const { data: userProfile } = trpc.users.getMyProfile.useQuery(undefined, {
+		staleTime: 30 * 60 * 1000, // 30 minutes
 		refetchOnWindowFocus: false,
+		refetchOnMount: false,
 		enabled: !!session?.user,
 	});
 

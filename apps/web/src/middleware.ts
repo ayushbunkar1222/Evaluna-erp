@@ -29,6 +29,19 @@ import {
  * Security is unchanged — Better Auth still validates the session token and
  * returns role/user/permissions via the session.data getter.
  */
+type MiddlewareCachedSession = {
+	user: any;
+	session: any;
+	role: string | null;
+	expiresAt?: string;
+};
+
+// L1 in-memory session cache (60s TTL) eliminates Redis HTTP round-trips on warm navigations
+const middlewareL1Cache = new Map<
+	string,
+	{ value: MiddlewareCachedSession; cachedUntil: number }
+>();
+
 export default async function middleware(request: NextRequest) {
 	const { pathname } = request.nextUrl;
 
@@ -116,16 +129,27 @@ export default async function middleware(request: NextRequest) {
 		return NextResponse.redirect(url);
 	}
 
-	// 3. Validate session: L2 Upstash Redis first (~1-2ms), then Better Auth / DB fallback
+	// 3. Validate session: L1 Memory (~0ms) -> L2 Upstash Redis (~1-2ms) -> Better Auth / DB fallback
 	let sessionData: { user: any; session: any; role: string | null } | null =
 		null;
 	const mwCacheKey = middlewareSessionRedisKey(sessionToken);
-	const redisCached = await redisGetJson<{
-		user: any;
-		session: any;
-		role: string | null;
-		expiresAt?: string;
-	}>(mwCacheKey);
+	const nowMs = Date.now();
+	const l1Hit = middlewareL1Cache.get(mwCacheKey);
+	let redisCached: MiddlewareCachedSession | null = null;
+
+	if (l1Hit && l1Hit.cachedUntil > nowMs) {
+		redisCached = l1Hit.value;
+	} else {
+		if (l1Hit) middlewareL1Cache.delete(mwCacheKey);
+		redisCached = await redisGetJson<MiddlewareCachedSession>(mwCacheKey);
+		if (redisCached?.user) {
+			if (middlewareL1Cache.size > 500) middlewareL1Cache.clear();
+			middlewareL1Cache.set(mwCacheKey, {
+				value: redisCached,
+				cachedUntil: nowMs + 60_000,
+			});
+		}
+	}
 
 	if (
 		redisCached?.user &&
@@ -222,33 +246,35 @@ export default async function middleware(request: NextRequest) {
 		}
 	}
 
-	// Populate Redis L2 cache on cache miss (5 min TTL) so subsequent navigations skip DB
+	// Populate L1 memory (60s) & Redis L2 cache (5 min) on cache miss so subsequent navigations skip DB & Redis
 	if (!redisCached && sessionData.user) {
-		redisSetJson(
-			mwCacheKey,
-			{
-				user: {
-					id: sessionData.user.id,
-					email: sessionData.user.email,
-					name: sessionData.user.name,
-					role: sessionData.user.role,
-					branchId: sessionData.user.branchId ?? sessionData.user.branch_id ?? null,
-					is_superadmin: sessionData.user.is_superadmin ?? sessionData.user.isSuperadmin ?? false,
-					isSuperadmin: sessionData.user.isSuperadmin ?? sessionData.user.is_superadmin ?? false,
-					status: sessionData.user.status,
-					forcePasswordChange: sessionData.user.forcePasswordChange ?? sessionData.user.force_password_change ?? false,
-				},
-				session: {
-					id: sessionData.session?.id,
-					expiresAt: sessionData.session?.expiresAt,
-				},
-				role: sessionData.role,
-				expiresAt: sessionData.session?.expiresAt
-					? new Date(sessionData.session.expiresAt).toISOString()
-					: undefined,
+		const cachedPayload: MiddlewareCachedSession = {
+			user: {
+				id: sessionData.user.id,
+				email: sessionData.user.email,
+				name: sessionData.user.name,
+				role: sessionData.user.role,
+				branchId: sessionData.user.branchId ?? sessionData.user.branch_id ?? null,
+				is_superadmin: sessionData.user.is_superadmin ?? sessionData.user.isSuperadmin ?? false,
+				isSuperadmin: sessionData.user.isSuperadmin ?? sessionData.user.is_superadmin ?? false,
+				status: sessionData.user.status,
+				forcePasswordChange: sessionData.user.forcePasswordChange ?? sessionData.user.force_password_change ?? false,
 			},
-			300,
-		);
+			session: {
+				id: sessionData.session?.id,
+				expiresAt: sessionData.session?.expiresAt,
+			},
+			role: sessionData.role,
+			expiresAt: sessionData.session?.expiresAt
+				? new Date(sessionData.session.expiresAt).toISOString()
+				: undefined,
+		};
+		if (middlewareL1Cache.size > 500) middlewareL1Cache.clear();
+		middlewareL1Cache.set(mwCacheKey, {
+			value: cachedPayload,
+			cachedUntil: Date.now() + 60_000,
+		});
+		redisSetJson(mwCacheKey, cachedPayload, 300);
 	}
 
 	// 3.5. Email Verification Check
