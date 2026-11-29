@@ -26,6 +26,7 @@ export default function TRPCProvider({
 						gcTime: 10 * 60 * 1000,
 						refetchOnWindowFocus: false,
 						refetchOnMount: false,
+						refetchOnReconnect: false,
 						refetchIntervalInBackground: false,
 						retry: false,
 						networkMode: "offlineFirst",

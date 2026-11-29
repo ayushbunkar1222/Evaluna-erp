@@ -22,7 +22,8 @@ export function TRPCReactProvider({ children }: { children: React.ReactNode }) {
 						staleTime: 5 * 60 * 1000, // 5 minutes stale time (preserves offline data snapshots)
 						gcTime: 24 * 60 * 60 * 1000, // 24 hours garbage collection time (offline friendly)
 						refetchOnWindowFocus: false,
-						refetchOnMount: true,
+						refetchOnMount: false,
+						refetchOnReconnect: false,
 						refetchIntervalInBackground: false,
 						networkMode: "offlineFirst", // Offline-first network mode for Vercel PWA
 						retry: false,
