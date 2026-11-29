@@ -71,7 +71,7 @@ export default function OrdersPage() {
 	const [endDate, setEndDate] = useState("");
 	const [datePreset, setDatePreset] = useState("all");
 	const [page, setPage] = useState(1);
-	const pageSize = 25;
+	const pageSize = 50;
 
 	const debouncedSearch = useDebounce(searchTerm, 300);
 
@@ -90,6 +90,8 @@ export default function OrdersPage() {
 			endDate: endDate || undefined,
 		},
 		{
+			staleTime: 30 * 1000,
+			refetchOnMount: true,
 			placeholderData: (previousData) => previousData,
 		},
 	);
