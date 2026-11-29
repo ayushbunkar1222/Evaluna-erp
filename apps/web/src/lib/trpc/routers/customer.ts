@@ -32,7 +32,7 @@ import { ensureSlabPricingTable } from "./slab-pricing";
 export { ensureProductImageColumns };
 
 // ── In-memory micro-cache for public product catalog queries (reduces DB hits on Vercel) ──
-const BROWSE_CACHE_TTL_MS = 30 * 1000; // 30 seconds
+const BROWSE_CACHE_TTL_MS = 60 * 1000; // 60 seconds (invalidated immediately on stock/product mutations)
 const browseProductsCache = new Map<string, { timestamp: number; data: any }>();
 
 export function invalidateBrowseProductsCache() {
@@ -594,7 +594,7 @@ export const customerRouter = router({
 						visibility_level: true,
 					},
 					orderBy: (p, { asc }) => [asc(p.name)],
-					limit: 200,
+					limit: 1000,
 				});
 			} catch (findErr) {
 				console.warn(
@@ -630,7 +630,7 @@ export const customerRouter = router({
 						  ${searchCondition}
 						  ${categoryCondition}
 						ORDER BY p.name ASC 
-						LIMIT 200
+						LIMIT 1000
 					`);
 
 					const rawRows =

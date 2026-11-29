@@ -53,6 +53,7 @@ import { PublicHeader } from "@/components/layout/PublicHeader";
 import { useRealtimeStock } from "@/hooks/use-realtime-stock";
 import { useSession } from "@/hooks/use-session";
 import { PageTransition } from "@/lib/animations";
+import { db as offlineDb } from "@/lib/offline/db";
 import { findMatchingSlab } from "@/lib/pricing/slab-pricing";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -75,9 +76,16 @@ export default function PublicProductsCatalogPage() {
 	const { session } = useSession();
 
 	const [search, setSearch] = useState("");
+	const [debouncedSearch, setDebouncedSearch] = useState("");
 	const [category, setCategory] = useState<string>("all");
 	const [stockFilter, setStockFilter] = useState<"all" | "in_stock" | "deals">("all");
 	const [sortBy, setSortBy] = useState<"default" | "price_asc" | "price_desc" | "name">("default");
+	const [cachedProducts, setCachedProducts] = useState<any[]>([]);
+
+	useEffect(() => {
+		const timer = setTimeout(() => setDebouncedSearch(search), 150);
+		return () => clearTimeout(timer);
+	}, [search]);
 
 	const toolbarRef = useRef<HTMLDivElement>(null);
 
@@ -115,20 +123,46 @@ export default function PublicProductsCatalogPage() {
 	const [quantities, setQuantities] = useState<Record<number, number | string>>({});
 	const [loginPromptOpen, setLoginPromptOpen] = useState(false);
 
-	// Fetch public catalog from live database
+	// Fetch full public catalog ONCE (CDN cached, 0 Vercel compute on search)
 	const {
-		data: products,
-		isLoading,
+		data: serverProducts,
+		isLoading: isServerLoading,
 		error,
 	} = trpc.customer.browseProducts.useQuery(
-		{
-			search: search.trim() || undefined,
-		},
+		{},
 		{
 			staleTime: 5 * 60 * 1000,
+			gcTime: 24 * 60 * 60 * 1000,
 			refetchOnWindowFocus: false,
 		},
 	);
+
+	// Load Dexie IndexedDB snapshot immediately on mount for instant 0ms render
+	useEffect(() => {
+		offlineDb.products
+			.toArray()
+			.then((rows) => {
+				if (rows && rows.length > 0) setCachedProducts(rows);
+			})
+			.catch(() => {});
+	}, []);
+
+	// Persist fresh catalog into Dexie IndexedDB in background
+	useEffect(() => {
+		if (serverProducts && serverProducts.length > 0) {
+			setCachedProducts(serverProducts);
+			offlineDb.products
+				.clear()
+				.then(() => offlineDb.products.bulkPut(serverProducts))
+				.catch(() => {});
+		}
+	}, [serverProducts]);
+
+	const products = useMemo(
+		() => (serverProducts && serverProducts.length > 0 ? serverProducts : cachedProducts),
+		[serverProducts, cachedProducts],
+	);
+	const isLoading = isServerLoading && cachedProducts.length === 0;
 
 	// Fetch server cart if user is logged in
 	const { data: serverCart } = trpc.customer.getCart.useQuery(undefined, {
@@ -325,45 +359,70 @@ export default function PublicProductsCatalogPage() {
 		stopEdgeScroll();
 	};
 
-	// Filter and sort products
+	// Pre-compute search index ONCE when catalog loads (0ms keystroke filtering)
+	const searchableProducts = useMemo(
+		() =>
+			(products ?? []).map((p: any) => ({
+				...p,
+				_searchKey: [p.name || "", p.description || "", p.sku || "", p.category || "", String(p.id)]
+					.join(" ")
+					.toLowerCase(),
+			})),
+		[products],
+	);
+
+	// Filter and sort products 100% in-browser (0 Vercel/Neon compute)
 	const filteredProducts = useMemo(() => {
-		let list = [...(products ?? [])];
+		let list = searchableProducts;
+
+		if (debouncedSearch.trim()) {
+			const q = debouncedSearch.trim().toLowerCase();
+			const tokens = q.split(/\s+/).filter(Boolean);
+			list = list.filter((p: any) =>
+				tokens.length > 1
+					? tokens.every((t) => p._searchKey.includes(t))
+					: p._searchKey.includes(q),
+			);
+		}
 
 		// Filter by category
 		if (category !== "all") {
-			list = list.filter((p) => p.category === category);
+			list = list.filter((p: any) => p.category === category);
 		}
 
 		// Filter by stock status / deals
 		if (stockFilter === "in_stock") {
 			list = list.filter(
-				(p) =>
-					(p as any).stockStatus !== "out_of_stock" &&
-					Number((p as any).availableStock ?? 0) > 0,
+				(p: any) =>
+					p.stockStatus !== "out_of_stock" &&
+					Number(p.availableStock ?? 0) > 0,
 			);
 		} else if (stockFilter === "deals") {
-			list = list.filter((p) => p.hasActiveOffer);
+			list = list.filter((p: any) => p.hasActiveOffer);
 		}
 
 		// Sorting
-		if (sortBy === "price_asc") {
-			list.sort(
-				(a, b) =>
-					Number(a.price || a.effectivePrice || 0) -
-					Number(b.price || b.effectivePrice || 0),
-			);
-		} else if (sortBy === "price_desc") {
-			list.sort(
-				(a, b) =>
-					Number(b.price || b.effectivePrice || 0) -
-					Number(a.price || a.effectivePrice || 0),
-			);
-		} else if (sortBy === "name") {
-			list.sort((a, b) => a.name.localeCompare(b.name));
+		if (sortBy !== "default") {
+			list = [...list];
+			if (sortBy === "price_asc") {
+				list.sort(
+					(a: any, b: any) =>
+						Number(a.price || a.effectivePrice || 0) -
+						Number(b.price || b.effectivePrice || 0),
+				);
+			} else if (sortBy === "price_desc") {
+				list.sort(
+					(a: any, b: any) =>
+						Number(b.price || b.effectivePrice || 0) -
+						Number(a.price || a.effectivePrice || 0),
+				);
+			} else if (sortBy === "name") {
+				list.sort((a: any, b: any) => a.name.localeCompare(b.name));
+			}
 		}
 
 		return list;
-	}, [products, category, stockFilter, sortBy]);
+	}, [searchableProducts, debouncedSearch, category, stockFilter, sortBy]);
 
 	// Cart stats
 	const cartItemsList = useMemo(() => Object.values(cart), [cart]);

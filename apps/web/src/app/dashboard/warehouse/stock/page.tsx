@@ -66,10 +66,12 @@ import {
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo, useRef, useState } from "react";
+import { useEffect } from "react";
 import { toast } from "sonner";
 import { ProductImageEditorModal } from "@/components/warehouse/product-image-editor-modal";
 import { PageTransition } from "@/lib/animations";
 import { compressProductImageFile } from "@/lib/image-compression";
+import { db as offlineDb } from "@/lib/offline/db";
 import {
 	calculateEffectivePrice,
 	type PricingSlab,
@@ -233,9 +235,13 @@ export default function StockPage() {
 	const [newCategoryName, setNewCategoryName] = useState("");
 	const [newCategoryDesc, setNewCategoryDesc] = useState("");
 
-	// Categories query from DB
+	// Categories query from DB (CDN cached, 0 window-focus refetch)
 	const { data: dbCategoriesData, refetch: refetchCategories } =
-		trpc.categories.list.useQuery();
+		trpc.categories.list.useQuery(undefined, {
+			staleTime: 5 * 60 * 1000,
+			gcTime: 24 * 60 * 60 * 1000,
+			refetchOnWindowFocus: false,
+		});
 
 	// Today string
 	const todayDateStr = useMemo(
@@ -248,15 +254,58 @@ export default function StockPage() {
 		return y.toISOString().split("T")[0];
 	}, []);
 
-	// Query full inventory catalogue (all ~560 products)
+	// 150ms debounced search for 0ms keystroke responsiveness
+	const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
+	useEffect(() => {
+		const timer = setTimeout(() => setDebouncedSearchQuery(searchQuery), 150);
+		return () => clearTimeout(timer);
+	}, [searchQuery]);
+
+	const [cachedInvItems, setCachedInvItems] = useState<any[]>([]);
+	useEffect(() => {
+		offlineDb.inventory
+			.toArray()
+			.then((rows) => {
+				if (rows && rows.length > 0) setCachedInvItems(rows);
+			})
+			.catch(() => {});
+	}, []);
+
+	// Query full inventory catalogue (all ~560 products) with local IndexedDB fallback
 	const {
 		data: invData,
-		isLoading: invLoading,
+		isLoading: invServerLoading,
 		isFetching,
 		refetch,
-	} = trpc.inventory.list.useQuery({
-		limit: 1000,
-	});
+	} = trpc.inventory.list.useQuery(
+		{
+			limit: 1000,
+		},
+		{
+			staleTime: 60 * 1000,
+			gcTime: 24 * 60 * 60 * 1000,
+			refetchOnWindowFocus: false,
+		},
+	);
+
+	useEffect(() => {
+		if (invData?.items && invData.items.length > 0) {
+			setCachedInvItems(invData.items);
+			offlineDb.inventory
+				.clear()
+				.then(() =>
+					offlineDb.inventory.bulkPut(
+						invData.items.map((it: any, idx: number) => ({
+							...it,
+							id: it.id ?? it.productId ?? idx,
+						})),
+					),
+				)
+				.catch(() => {});
+		}
+	}, [invData]);
+
+	const invLoading = invServerLoading && cachedInvItems.length === 0;
 
 	// Historical stock snapshot query (Past 30 days)
 	const {
@@ -621,8 +670,8 @@ export default function StockPage() {
 				imageStoragePath: h.imageStoragePath || null,
 			}));
 		}
-		return invData?.items || [];
-	}, [isHistoricalMode, historicalData, invData]);
+		return invData?.items?.length ? invData.items : cachedInvItems;
+	}, [isHistoricalMode, historicalData, invData, cachedInvItems]);
 
 	// Extract unique categories for filter bar
 	const categories = useMemo(() => {
@@ -672,36 +721,38 @@ export default function StockPage() {
 		});
 	}, [newItem.name, newItem.sku, rawItems]);
 
-	const { data: serverDuplicateData } =
-		trpc.inventory.checkExistingProduct.useQuery(
-			{
-				name: newItem.name.trim(),
-				sku: newItem.sku.trim(),
-				branchId: 1,
-			},
-			{
-				enabled:
-					addItemOpen &&
-					(newItem.name.trim().length >= 2 || newItem.sku.trim().length >= 2),
-				staleTime: 60 * 1000,
-				refetchOnWindowFocus: false,
-			},
-		);
+	// Duplicate check is already handled 100% locally via localDuplicateMatch (0 server compute per keystroke)
+	// and server-side inside inventory.addItem on submit.
+	const duplicateMatch = localDuplicateMatch || null;
 
-	const duplicateMatch =
-		localDuplicateMatch || serverDuplicateData?.product || null;
+	// Pre-compute search index ONCE when rawItems load
+	const searchableRawItems = useMemo(
+		() =>
+			rawItems.map((item: any) => ({
+				...item,
+				_searchKey: [
+					item.product || "",
+					item.sku || "",
+					item.barcode || "",
+					item.category || "",
+					String(item.productId || item.id || ""),
+				]
+					.join(" ")
+					.toLowerCase(),
+			})),
+		[rawItems],
+	);
 
-	// Filtered Items (Client-side additional guard if needed)
+	// Filtered Items (100% in-browser, debounced)
 	const filteredItems = useMemo(() => {
-		let items: any[] = rawItems;
-		if (searchQuery.trim()) {
-			const q = searchQuery.toLowerCase().trim();
-			items = items.filter(
-				(item: any) =>
-					item.product?.toLowerCase().includes(q) ||
-					item.sku?.toLowerCase().includes(q) ||
-					item.barcode?.toLowerCase().includes(q) ||
-					item.category?.toLowerCase().includes(q),
+		let items: any[] = searchableRawItems;
+		if (debouncedSearchQuery.trim()) {
+			const q = debouncedSearchQuery.toLowerCase().trim();
+			const tokens = q.split(/\s+/).filter(Boolean);
+			items = items.filter((item: any) =>
+				tokens.length > 1
+					? tokens.every((t) => item._searchKey.includes(t))
+					: item._searchKey.includes(q),
 			);
 		}
 		if (selectedCategory !== "all") {
@@ -727,7 +778,7 @@ export default function StockPage() {
 			items = items.filter((i: any) => !i.hasSlabPricing);
 		}
 		return items;
-	}, [rawItems, searchQuery, selectedCategory, statusFilter]);
+	}, [searchableRawItems, debouncedSearchQuery, selectedCategory, statusFilter]);
 
 	// Pagination calculations
 	const totalItems = filteredItems.length;

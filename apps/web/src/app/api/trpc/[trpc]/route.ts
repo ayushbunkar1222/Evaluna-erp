@@ -10,19 +10,43 @@ const handler = (req: Request) =>
 		createContext: ({ req }) => createTRPCContext({ req }),
 	});
 
+const STATIC_CACHE_PROCEDURES = new Set([
+	"categories.list",
+	"branches.list",
+	"delivery.listRoutes",
+	"slabPricing.getByProductId",
+	"barcodes.listByProduct",
+]);
+
+const CATALOG_CACHE_PROCEDURES = new Set([
+	"pos.catalog",
+	"customer.browseProducts",
+	"discounts.listDailyOffers",
+]);
+
 export async function GET(req: Request) {
 	const res = await handler(req);
-	const url = req.url;
 
-	// Edge-cache static/slow-changing reference data aggressively (5 min)
-	if (
-		res.status === 200 &&
-		(url.includes("categories.list") ||
-			url.includes("branches.list") ||
-			url.includes("delivery.listRoutes") ||
-			url.includes("slabPricing.getByProductId") ||
-			url.includes("barcodes.listByProduct"))
-	) {
+	if (res.status !== 200) {
+		return res;
+	}
+
+	// Extract batched procedure names from /api/trpc/proc1,proc2
+	const pathname = new URL(req.url).pathname;
+	const procSegment = pathname.replace(/^\/api\/trpc\/?/, "");
+	const procedures = procSegment ? procSegment.split(",").filter(Boolean) : [];
+
+	if (procedures.length === 0) {
+		return res;
+	}
+
+	const allStatic = procedures.every((p) => STATIC_CACHE_PROCEDURES.has(p));
+	const allCatalogOrStatic = procedures.every(
+		(p) => CATALOG_CACHE_PROCEDURES.has(p) || STATIC_CACHE_PROCEDURES.has(p),
+	);
+
+	// Edge-cache static/slow-changing reference data aggressively (5 min + 30 min SWR)
+	if (allStatic) {
 		res.headers.set(
 			"Cache-Control",
 			"public, max-age=60, s-maxage=300, stale-while-revalidate=1800",
@@ -35,27 +59,22 @@ export async function GET(req: Request) {
 			"Vercel-CDN-Cache-Control",
 			"public, s-maxage=300, stale-while-revalidate=1800",
 		);
-	}
-
-	// Edge-cache product catalog with a very short TTL so new items appear within seconds
-	// (10s CDN cache + 30s stale-while-revalidate = background refresh, never stale > 40s)
-	if (
-		res.status === 200 &&
-		(url.includes("pos.catalog") ||
-			url.includes("customer.browseProducts") ||
-			url.includes("discounts.listDailyOffers"))
-	) {
+	} else if (allCatalogOrStatic) {
+		// Edge-cache product catalog on Vercel CDN to eliminate 90%+ DB & compute hits
+		const hasPosCatalog = procedures.includes("pos.catalog");
+		const sMaxAge = hasPosCatalog ? 15 : 30;
+		const swr = hasPosCatalog ? 60 : 120;
 		res.headers.set(
 			"Cache-Control",
-			"public, max-age=0, s-maxage=10, stale-while-revalidate=30",
+			`public, max-age=0, s-maxage=${sMaxAge}, stale-while-revalidate=${swr}`,
 		);
 		res.headers.set(
 			"CDN-Cache-Control",
-			"public, s-maxage=10, stale-while-revalidate=30",
+			`public, s-maxage=${sMaxAge}, stale-while-revalidate=${swr}`,
 		);
 		res.headers.set(
 			"Vercel-CDN-Cache-Control",
-			"public, s-maxage=10, stale-while-revalidate=30",
+			`public, s-maxage=${sMaxAge}, stale-while-revalidate=${swr}`,
 		);
 	}
 

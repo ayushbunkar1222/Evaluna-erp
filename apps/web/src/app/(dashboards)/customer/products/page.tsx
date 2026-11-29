@@ -58,6 +58,7 @@ import { toast } from "sonner";
 import { useRealtimeStock } from "@/hooks/use-realtime-stock";
 import { useSession } from "@/hooks/use-session";
 import { PageTransition } from "@/lib/animations";
+import { db as offlineDb } from "@/lib/offline/db";
 import {
 	calculateEffectivePrice,
 	findMatchingSlab,
@@ -175,8 +176,15 @@ export default function CustomerProductsPage() {
 	const { session } = useSession();
 
 	const [search, setSearch] = useState("");
+	const [debouncedSearch, setDebouncedSearch] = useState("");
 	const [category, setCategory] = useState<string>("all");
+	const [cachedProducts, setCachedProducts] = useState<any[]>([]);
 	const searchBarRef = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		const timer = setTimeout(() => setDebouncedSearch(search), 150);
+		return () => clearTimeout(timer);
+	}, [search]);
 
 	// Category horizontal pills scroll and corner proximity navigation
 	const pillsContainerRef = useRef<HTMLDivElement>(null);
@@ -221,19 +229,44 @@ export default function CustomerProductsPage() {
 	const submittingRef = useRef(false);
 	const idempotencyKeyRef = useRef<string | null>(null);
 
+	// Fetch full catalog ONCE (CDN cached, 0 Vercel compute on search)
 	const {
-		data: products,
-		isLoading,
+		data: serverProducts,
+		isLoading: isServerLoading,
 		error,
 	} = trpc.customer.browseProducts.useQuery(
-		{
-			search: search.trim() || undefined,
-		},
+		{},
 		{
 			staleTime: 5 * 60 * 1000,
+			gcTime: 24 * 60 * 60 * 1000,
 			refetchOnWindowFocus: false,
 		},
 	);
+
+	useEffect(() => {
+		offlineDb.products
+			.toArray()
+			.then((rows) => {
+				if (rows && rows.length > 0) setCachedProducts(rows);
+			})
+			.catch(() => {});
+	}, []);
+
+	useEffect(() => {
+		if (serverProducts && serverProducts.length > 0) {
+			setCachedProducts(serverProducts);
+			offlineDb.products
+				.clear()
+				.then(() => offlineDb.products.bulkPut(serverProducts))
+				.catch(() => {});
+		}
+	}, [serverProducts]);
+
+	const products = useMemo(
+		() => (serverProducts && serverProducts.length > 0 ? serverProducts : cachedProducts),
+		[serverProducts, cachedProducts],
+	);
+	const isLoading = isServerLoading && cachedProducts.length === 0;
 
 	// Persistent server-side cart synchronization (when logged in)
 	const { data: serverCart } = trpc.customer.getCart.useQuery(undefined, {
@@ -371,11 +404,35 @@ export default function CustomerProductsPage() {
 		return Array.from(set).sort();
 	}, [products]);
 
-	// Filter products by selected category
+	// Pre-compute search index ONCE when catalog loads
+	const searchableProducts = useMemo(
+		() =>
+			(products ?? []).map((p: any) => ({
+				...p,
+				_searchKey: [p.name || "", p.description || "", p.sku || "", p.category || "", String(p.id)]
+					.join(" ")
+					.toLowerCase(),
+			})),
+		[products],
+	);
+
+	// Filter products 100% in-browser by search & category (0 Vercel/Neon compute)
 	const filteredProducts = useMemo(() => {
-		if (category === "all") return products ?? [];
-		return (products ?? []).filter((p) => p.category === category);
-	}, [products, category]);
+		let list = searchableProducts;
+		if (category !== "all") {
+			list = list.filter((p: any) => p.category === category);
+		}
+		if (debouncedSearch.trim()) {
+			const q = debouncedSearch.trim().toLowerCase();
+			const tokens = q.split(/\s+/).filter(Boolean);
+			list = list.filter((p: any) =>
+				tokens.length > 1
+					? tokens.every((t) => p._searchKey.includes(t))
+					: p._searchKey.includes(q),
+			);
+		}
+		return list;
+	}, [searchableProducts, category, debouncedSearch]);
 
 	useEffect(() => {
 		checkScrollability();
