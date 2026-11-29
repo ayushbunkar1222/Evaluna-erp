@@ -4,6 +4,7 @@ import { and, eq, gte, or } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { redisGetJson, redisSetJson } from "@/lib/cache/redis-cache";
 import { db } from "@/lib/db";
 import {
 	isAtLeastRole,
@@ -11,6 +12,7 @@ import {
 	ROUTE_ROLE_MAP,
 	type Role,
 } from "@/lib/permissions";
+import { middlewareSessionRedisKey } from "@/lib/session-cache";
 import {
 	verify2FAToken,
 	verifyTrustedDeviceToken,
@@ -114,34 +116,49 @@ export default async function middleware(request: NextRequest) {
 		return NextResponse.redirect(url);
 	}
 
-	// 3. Validate session directly via Better Auth (no HTTP round-trip)
-	//    auth.api.getSession() verifies the session token against the DB and
-	//    returns { user, session } with role/permissions from session.data getter.
-	//    Better Auth's cookieCache (maxAge: 5 min) avoids a DB hit on most requests.
-	//
-	//    Role location: Better Auth session getters place the result in session.data.
-	//    We resolve role from session.data.role → session.role → user.role in order.
+	// 3. Validate session: L2 Upstash Redis first (~1-2ms), then Better Auth / DB fallback
 	let sessionData: { user: any; session: any; role: string | null } | null =
 		null;
-	try {
-		const result = await auth.api.getSession({
-			headers: request.headers,
-		});
-		if (result?.session && result?.user) {
-			// Resolve role: Better Auth stores getter data in session.data
-			const resolvedRole =
-				(result.session as any)?.data?.role ||
-				(result.session as any)?.role ||
-				(result.user as any)?.role ||
-				null;
-			sessionData = {
-				user: result.user,
-				session: result.session,
-				role: resolvedRole,
-			};
+	const mwCacheKey = middlewareSessionRedisKey(sessionToken);
+	const redisCached = await redisGetJson<{
+		user: any;
+		session: any;
+		role: string | null;
+		expiresAt?: string;
+	}>(mwCacheKey);
+
+	if (
+		redisCached?.user &&
+		(!redisCached.expiresAt || new Date(redisCached.expiresAt) > new Date())
+	) {
+		sessionData = {
+			user: redisCached.user,
+			session: redisCached.session,
+			role: redisCached.role,
+		};
+	}
+
+	if (!sessionData) {
+		try {
+			const result = await auth.api.getSession({
+				headers: request.headers,
+			});
+			if (result?.session && result?.user) {
+				// Resolve role: Better Auth stores getter data in session.data
+				const resolvedRole =
+					(result.session as any)?.data?.role ||
+					(result.session as any)?.role ||
+					(result.user as any)?.role ||
+					null;
+				sessionData = {
+					user: result.user,
+					session: result.session,
+					role: resolvedRole,
+				};
+			}
+		} catch (err) {
+			console.error("[Middleware] session check failed:", err);
 		}
-	} catch (err) {
-		console.error("[Middleware] session check failed:", err);
 	}
 
 	// Direct DB fallback if auth.api.getSession failed or returned null but cookie exists
@@ -203,6 +220,35 @@ export default async function middleware(request: NextRequest) {
 		} catch (err) {
 			console.error("[Middleware] Security profile fetch error:", err);
 		}
+	}
+
+	// Populate Redis L2 cache on cache miss (5 min TTL) so subsequent navigations skip DB
+	if (!redisCached && sessionData.user) {
+		redisSetJson(
+			mwCacheKey,
+			{
+				user: {
+					id: sessionData.user.id,
+					email: sessionData.user.email,
+					name: sessionData.user.name,
+					role: sessionData.user.role,
+					branchId: sessionData.user.branchId ?? sessionData.user.branch_id ?? null,
+					is_superadmin: sessionData.user.is_superadmin ?? sessionData.user.isSuperadmin ?? false,
+					isSuperadmin: sessionData.user.isSuperadmin ?? sessionData.user.is_superadmin ?? false,
+					status: sessionData.user.status,
+					forcePasswordChange: sessionData.user.forcePasswordChange ?? sessionData.user.force_password_change ?? false,
+				},
+				session: {
+					id: sessionData.session?.id,
+					expiresAt: sessionData.session?.expiresAt,
+				},
+				role: sessionData.role,
+				expiresAt: sessionData.session?.expiresAt
+					? new Date(sessionData.session.expiresAt).toISOString()
+					: undefined,
+			},
+			300,
+		);
 	}
 
 	// 3.5. Strict Email Verification Barrier

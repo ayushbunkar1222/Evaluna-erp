@@ -67,10 +67,19 @@ export const sessionCache = new SimpleCache<string, CachedSession>({
 
 const SESSION_TTL_SECONDS = 300; // 5 minutes
 
-function sessionRedisKey(token: string): string {
+export function sessionRedisKey(token: string): string {
 	// Hash token so raw session tokens are never stored as plaintext Redis keys
 	const digest = createHash("sha256").update(token).digest("hex").slice(0, 32);
 	return `session:${digest}`;
+}
+
+export function middlewareSessionRedisKey(token: string): string {
+	const tokenOnly = token.split(".")[0] || token;
+	const digest = createHash("sha256")
+		.update(tokenOnly)
+		.digest("hex")
+		.slice(0, 32);
+	return `mw_session:${digest}`;
 }
 
 export function getCachedSession(token: string): CachedSession | undefined {
@@ -105,5 +114,8 @@ export function setCachedSession(token: string, session: CachedSession): void {
 
 export function invalidateCachedSession(token: string): void {
 	sessionCache.delete(token);
-	void invalidateCache(sessionRedisKey(token));
+	void invalidateCache(
+		sessionRedisKey(token),
+		middlewareSessionRedisKey(token),
+	);
 }
