@@ -54,6 +54,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { useRealtimeStock } from "@/hooks/use-realtime-stock";
 import { useSession } from "@/hooks/use-session";
@@ -179,7 +180,12 @@ export default function CustomerProductsPage() {
 	const [debouncedSearch, setDebouncedSearch] = useState("");
 	const [category, setCategory] = useState<string>("all");
 	const [cachedProducts, setCachedProducts] = useState<any[]>([]);
+	const [mounted, setMounted] = useState(false);
 	const searchBarRef = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		setMounted(true);
+	}, []);
 
 	useEffect(() => {
 		const timer = setTimeout(() => setDebouncedSearch(search), 150);
@@ -1647,67 +1653,78 @@ export default function CustomerProductsPage() {
 				</div>
 			)}
 
-			{/* Floating Order Cart Bar */}
-			{cartItemsList.length > 0 && (
-				<div className="fixed right-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] left-3 z-50 mx-auto max-w-4xl rounded-xl border border-emerald-500/30 bg-card/95 p-3 sm:p-4 shadow-xl backdrop-blur sm:left-auto sm:right-4 lg:bottom-4">
-					<div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-						<div>
-							<p className="font-bold text-foreground text-xs sm:text-sm">
-								{t.floatingCartTitle(cartItemsList.length, totalCartCount)}
-							</p>
-							<p className="text-muted-foreground text-[11px] sm:text-xs">
-								{t.floatingCartDesc}
-							</p>
-						</div>
-						<div className="flex items-center justify-between gap-3 sm:justify-end">
-							<div className="text-left sm:text-right">
-								<p className="text-[10px] text-muted-foreground">
-									{locale === "hi" ? "कुल अनुमानित मूल्य" : "Est. Total Amount"}
+			{/* Floating Order Cart Bar — Rendered via Portal to escape parent transforms and guarantee strict viewport bottom docking */}
+			{mounted && cartItemsList.length > 0 && typeof document !== "undefined" && createPortal(
+				<div
+					data-floating-cart="true"
+					className="pointer-events-none fixed inset-x-0 bottom-0 z-[100] flex justify-center px-3"
+					style={{
+						// On mobile, dock right above the mobile bottom nav bar (min 4.25rem + safe-area)
+						// On desktop/lg, dock near bottom edge (1rem)
+						paddingBottom: "max(4.6rem, calc(4.1rem + env(safe-area-inset-bottom, 0px)))",
+					}}
+				>
+					<div className="pointer-events-auto w-full max-w-4xl rounded-xl border border-emerald-500/30 bg-card/95 p-3 sm:p-4 shadow-2xl backdrop-blur-md transition-all sm:w-auto sm:min-w-[480px]">
+						<div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+							<div className="min-w-0 flex-1">
+								<p className="font-bold text-foreground text-xs sm:text-sm truncate">
+									{t.floatingCartTitle(cartItemsList.length, totalCartCount)}
 								</p>
-								<p className="font-bold text-emerald-600 text-xs sm:text-sm dark:text-emerald-400">
-									₹
-									{totalCartAmount.toLocaleString(undefined, {
-										minimumFractionDigits: 2,
-										maximumFractionDigits: 2,
-									})}
+								<p className="text-muted-foreground text-[11px] sm:text-xs truncate">
+									{t.floatingCartDesc}
 								</p>
 							</div>
-							<div className="flex items-center gap-1.5 sm:gap-2">
-								<Button
-									variant="outline"
-									size="sm"
-									className="h-8 px-2 text-xs"
-									onClick={handleClearCart}
-								>
-									{t.clear}
-								</Button>
-								<Button
-									variant="outline"
-									size="sm"
-									className="h-8 border-emerald-600 text-emerald-700 text-xs hover:bg-emerald-50 px-2 sm:px-3 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
-									onClick={() => router.push("/customer/cart")}
-								>
-									<ShoppingBagIcon className="mr-1 h-3.5 w-3.5" />
-									<span>{locale === "hi" ? "कार्ट" : "Cart"}</span>
-								</Button>
-								<Button
-									size="sm"
-									className="h-8 bg-emerald-600 text-white text-xs hover:bg-emerald-700 px-2.5 sm:px-3 font-semibold shadow-xs"
-									onClick={() => {
-										if (!session?.user) {
-											setLoginPromptOpen(true);
-										} else {
-											setReviewOpen(true);
-										}
-									}}
-								>
-									<CheckCircle2Icon className="mr-1 h-3.5 w-3.5" />{" "}
-									<span>{t.reviewOrderBtnShort}</span>
-								</Button>
+							<div className="flex items-center justify-between gap-3 sm:justify-end shrink-0">
+								<div className="text-left sm:text-right">
+									<p className="text-[10px] text-muted-foreground">
+										{locale === "hi" ? "कुल अनुमानित मूल्य" : "Est. Total Amount"}
+									</p>
+									<p className="font-bold text-emerald-600 text-xs sm:text-sm dark:text-emerald-400">
+										₹
+										{totalCartAmount.toLocaleString(undefined, {
+											minimumFractionDigits: 2,
+											maximumFractionDigits: 2,
+										})}
+									</p>
+								</div>
+								<div className="flex items-center gap-1.5 sm:gap-2">
+									<Button
+										variant="outline"
+										size="sm"
+										className="h-8 px-2 text-xs"
+										onClick={handleClearCart}
+									>
+										{t.clear}
+									</Button>
+									<Button
+										variant="outline"
+										size="sm"
+										className="h-8 border-emerald-600 text-emerald-700 text-xs hover:bg-emerald-50 px-2 sm:px-3 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
+										onClick={() => router.push("/customer/cart")}
+									>
+										<ShoppingBagIcon className="mr-1 h-3.5 w-3.5" />
+										<span>{locale === "hi" ? "कार्ट" : "Cart"}</span>
+									</Button>
+									<Button
+										size="sm"
+										className="h-8 bg-emerald-600 text-white text-xs hover:bg-emerald-700 px-2.5 sm:px-3 font-semibold shadow-xs"
+										onClick={() => {
+											if (!session?.user) {
+												setLoginPromptOpen(true);
+											} else {
+												setReviewOpen(true);
+											}
+										}}
+									>
+										<CheckCircle2Icon className="mr-1 h-3.5 w-3.5" />{" "}
+										<span>{t.reviewOrderBtnShort}</span>
+									</Button>
+								</div>
 							</div>
 						</div>
 					</div>
-				</div>
+				</div>,
+				document.body,
 			)}
 
 			{/* Review Order Dialog */}
