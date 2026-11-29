@@ -363,67 +363,164 @@ export default function ReportsPage() {
 
 	// Strategic Sales PDF Export
 	const handleExportSalesPDF = async () => {
-		if (!salesStrategyReport || salesStrategyReport.dayWise.length === 0) {
+		if (!salesStrategyReport || (!salesStrategyReport.dayWise.length && !salesStrategyReport.summary?.totalOrders)) {
 			toast.info("No sales data available to export for selected period.");
 			return;
 		}
 
-		const { jsPDF } = await import("jspdf");
-		const doc = new jsPDF();
+		const [{ jsPDF }, autoTableModule] = await Promise.all([
+			import("jspdf"),
+			import("jspdf-autotable"),
+		]);
+		const autoTable = autoTableModule.default;
+
+		const doc = new jsPDF({ orientation: "p", unit: "mm", format: "a4" });
+		const pageWidth = doc.internal.pageSize.getWidth();
+
+		// Header Branding
+		doc.setFillColor(15, 23, 42); // slate-900
+		doc.rect(0, 0, pageWidth, 26, "F");
+
+		doc.setTextColor(255, 255, 255);
+		doc.setFontSize(14);
 		doc.setFont("helvetica", "bold");
-		doc.setFontSize(16);
-		doc.text("Evaluna ERP - Strategic Sales & Profit Report", 14, 18);
-		
+		doc.text("EVALUNA ERP — SALES & PROFIT STRATEGY REPORT", 14, 12);
+
+		doc.setFontSize(8.5);
 		doc.setFont("helvetica", "normal");
-		doc.setFontSize(10);
-		doc.text(`Period: ${periodDisplay} | Generated: ${new Date().toLocaleDateString()}`, 14, 25);
+		doc.setTextColor(148, 163, 184); // slate-400
+		doc.text(
+			`Filter Period: ${periodDisplay}  |  Generated On: ${new Date().toLocaleString("en-IN")}`,
+			14,
+			19,
+		);
 
 		// Executive Summary Box
-		doc.setFillColor(243, 244, 246);
-		doc.rect(14, 30, 182, 28, "F");
-		doc.setFont("helvetica", "bold");
-		doc.setFontSize(9);
+		doc.setFillColor(248, 250, 252); // slate-50
+		doc.rect(14, 30, pageWidth - 28, 24, "F");
+		doc.setDrawColor(226, 232, 240); // slate-200
+		doc.rect(14, 30, pageWidth - 28, 24, "S");
+
 		const sum = salesStrategyReport.summary;
-		doc.text(`Total Revenue: INR ${sum.totalSelling}`, 18, 38);
-		doc.text(`Cost of Goods: INR ${sum.totalCost}`, 80, 38);
-		doc.text(`Gross Profit: INR ${sum.grossProfit} (${sum.overallMarginPercent}% Margin)`, 140, 38);
-		doc.text(`Total Orders: ${sum.totalOrders}`, 18, 48);
-		doc.text(`Units Sold: ${sum.totalQuantity}`, 80, 48);
-		doc.text(`Avg Order Value: INR ${sum.averageOrderValue}`, 140, 48);
-
-		// Day-wise Table
 		doc.setFont("helvetica", "bold");
-		doc.setFontSize(11);
-		doc.text("Day-Wise Sales & Margin Breakdown", 14, 68);
-
-		let y = 76;
 		doc.setFontSize(8);
-		doc.setFont("helvetica", "bold");
-		doc.text("Date", 14, y);
-		doc.text("Orders", 45, y);
-		doc.text("Units", 65, y);
-		doc.text("Selling Price", 85, y);
-		doc.text("Cost Price", 120, y);
-		doc.text("Gross Profit", 155, y);
-		doc.text("Margin", 185, y);
-		y += 4;
-		doc.line(14, y, 196, y);
-		y += 5;
+		doc.setTextColor(30, 41, 59);
+
+		doc.text(`Total Revenue: Rs. ${sum.totalSelling.toLocaleString("en-IN")}`, 18, 38);
+		doc.text(`Cost (COGS): Rs. ${sum.totalCost.toLocaleString("en-IN")}`, 78, 38);
+		doc.text(`Net Profit: Rs. ${sum.grossProfit.toLocaleString("en-IN")} (${sum.overallMarginPercent}% Margin)`, 138, 38);
 
 		doc.setFont("helvetica", "normal");
-		for (const d of salesStrategyReport.dayWise) {
-			if (y > 275) {
+		doc.text(`Total Orders: ${sum.totalOrders}`, 18, 48);
+		doc.text(`Units Sold: ${sum.totalQuantity.toLocaleString("en-IN")}`, 78, 48);
+		doc.text(`Avg Order Value: Rs. ${sum.averageOrderValue.toLocaleString("en-IN")}`, 138, 48);
+
+		let y = 60;
+
+		// Day-wise Table via autoTable
+		if (salesStrategyReport.dayWise && salesStrategyReport.dayWise.length > 0) {
+			doc.setFont("helvetica", "bold");
+			doc.setFontSize(10);
+			doc.setTextColor(15, 23, 42);
+			doc.text("1. DAY-WISE SALES & MARGIN BREAKDOWN", 14, y);
+			y += 4;
+
+			const dayRows = salesStrategyReport.dayWise.map((d) => [
+				d.date,
+				String(d.orderCount),
+				String(d.totalQuantity),
+				`Rs. ${d.sellingTotal.toLocaleString("en-IN")}`,
+				`Rs. ${d.costTotal.toLocaleString("en-IN")}`,
+				`Rs. ${d.grossProfit.toLocaleString("en-IN")}`,
+				`${d.marginPercent}%`,
+			]);
+
+			autoTable(doc, {
+				startY: y,
+				head: [
+					[
+						"Date",
+						"Orders",
+						"Units Sold",
+						"Selling Price",
+						"Cost Price",
+						"Gross Profit",
+						"Margin %",
+					],
+				],
+				body: dayRows,
+				theme: "striped",
+				headStyles: {
+					fillColor: [37, 99, 235],
+					textColor: [255, 255, 255],
+					fontSize: 8,
+					fontStyle: "bold",
+				},
+				bodyStyles: { fontSize: 7.5 },
+				margin: { left: 14, right: 14 },
+			});
+
+			const docWithAutoTable = doc as JsPDFType & {
+				lastAutoTable?: { finalY: number };
+			};
+			y = (docWithAutoTable.lastAutoTable?.finalY ?? y) + 10;
+		}
+
+		// Top Products Section
+		if (salesStrategyReport.allProducts && salesStrategyReport.allProducts.length > 0) {
+			if (y > 220) {
 				doc.addPage();
 				y = 20;
 			}
-			doc.text(d.date, 14, y);
-			doc.text(String(d.orderCount), 45, y);
-			doc.text(String(d.totalQuantity), 65, y);
-			doc.text(`INR ${d.sellingTotal}`, 85, y);
-			doc.text(`INR ${d.costTotal}`, 120, y);
-			doc.text(`INR ${d.grossProfit}`, 155, y);
-			doc.text(`${d.marginPercent}%`, 185, y);
-			y += 6;
+
+			doc.setFont("helvetica", "bold");
+			doc.setFontSize(10);
+			doc.setTextColor(15, 23, 42);
+			doc.text("2. PRODUCT SALES & PROFITABILITY (PIECE-BY-PIECE)", 14, y);
+			y += 4;
+
+			const productRows = salesStrategyReport.allProducts.slice(0, 50).map((p, idx) => [
+				String(idx + 1),
+				p.name,
+				p.category || "General",
+				`${p.totalQty} ${p.unit || "Pcs"}`,
+				String(p.orderCount),
+				`Rs. ${p.unitSellingPrice.toLocaleString("en-IN")}`,
+				`Rs. ${p.unitCostPrice.toLocaleString("en-IN")}`,
+				`Rs. ${p.totalRevenue.toLocaleString("en-IN")}`,
+				`Rs. ${p.totalCost.toLocaleString("en-IN")}`,
+				`Rs. ${p.netProfit.toLocaleString("en-IN")}`,
+				`${p.marginPercent}%`,
+			]);
+
+			autoTable(doc, {
+				startY: y,
+				head: [
+					[
+						"#",
+						"Product Name",
+						"Category",
+						"Pieces",
+						"Orders",
+						"Unit Price",
+						"Cost Price",
+						"Revenue",
+						"Total Cost",
+						"Net Profit",
+						"Margin %",
+					],
+				],
+				body: productRows,
+				theme: "striped",
+				headStyles: {
+					fillColor: [30, 41, 59],
+					textColor: [255, 255, 255],
+					fontSize: 7.5,
+					fontStyle: "bold",
+				},
+				bodyStyles: { fontSize: 7 },
+				margin: { left: 14, right: 14 },
+			});
 		}
 
 		doc.save(`Sales_Strategy_Report_${periodDisplay.replace(/\s+/g, "_")}.pdf`);
@@ -1099,6 +1196,38 @@ export default function ReportsPage() {
 			{activeTab === "sales_strategy" ? (
 				/* Sales & Profit Strategy Tab - Daywise Sales & Product Margin Report */
 				<div className="space-y-6">
+					{/* Empty State / Fallback Banner if no orders in selected date filter */}
+					{!isSalesLoading && (salesStrategyReport?.summary?.totalOrders === 0 || salesStrategyReport?.dayWise?.length === 0) && (
+						<div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-xl border border-amber-200 bg-amber-50/80 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+							<div className="flex items-center gap-3">
+								<span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-200/80 text-amber-800 dark:bg-amber-900 dark:text-amber-200">
+									<CalendarDaysIcon className="h-5 w-5" />
+								</span>
+								<div>
+									<h4 className="font-bold text-sm">
+										No sales orders recorded for {periodDisplay}
+									</h4>
+									<p className="text-xs text-amber-800/90 dark:text-amber-300/90">
+										Selected date filter mein koi order nahi mila. Click &quot;All Time&quot; or &quot;This Month&quot; to view company sales & margin data.
+									</p>
+								</div>
+							</div>
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								onClick={() => {
+									setStartDate("");
+									setEndDate("");
+									setDatePreset("all");
+								}}
+								className="border-amber-300 bg-white font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-slate-900 dark:text-amber-200"
+							>
+								Show All Time / पूरा डेटा देखें
+							</Button>
+						</div>
+					)}
+
 					{/* KPI Summary Cards */}
 					<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
 						<Card className="border-border/60 bg-card shadow-sm">

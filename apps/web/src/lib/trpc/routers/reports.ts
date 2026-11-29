@@ -69,16 +69,30 @@ export const reportsRouter = router({
 		)
 		.query(async ({ input, ctx }) => {
 			const bId = input.branch_id ?? ctx.user.branchId;
+			const isSuperOrAdmin =
+				ctx.user.isSuperadmin ||
+				ctx.user.roles?.some((r) =>
+					["Super Admin", "superadmin", "admin"].includes(r.name),
+				);
+
 			const conditions: any[] = [];
-			if (bId) conditions.push(eq(orders.branch_id, bId));
-			if (input.startDate)
+			// Only restrict by branch if branch is explicitly provided OR user is branch-scoped and not an admin viewing all
+			if (bId && !isSuperOrAdmin) {
+				conditions.push(eq(orders.branch_id, bId));
+			} else if (input.branch_id) {
+				conditions.push(eq(orders.branch_id, input.branch_id));
+			}
+
+			if (input.startDate && input.startDate.trim()) {
 				conditions.push(
-					gte(orders.created_at, new Date(`${input.startDate}T00:00:00`)),
+					gte(orders.created_at, new Date(`${input.startDate.trim()}T00:00:00`)),
 				);
-			if (input.endDate)
+			}
+			if (input.endDate && input.endDate.trim()) {
 				conditions.push(
-					lte(orders.created_at, new Date(`${input.endDate}T23:59:59`)),
+					lte(orders.created_at, new Date(`${input.endDate.trim()}T23:59:59`)),
 				);
+			}
 
 			// Fetch orders with items, products and customer
 			const ordersList = await db.query.orders.findMany({
