@@ -227,9 +227,9 @@ export async function uploadMediaFile(
 	if (file.type.startsWith("image/") && file.type !== "image/svg+xml") {
 		const isAvatar = options.preset === "avatar";
 		fileToUpload = await compressProductImageFile(file, {
-			maxWidth: isAvatar ? 512 : 1400,
-			maxHeight: isAvatar ? 512 : 1400,
-			quality: isAvatar ? 0.8 : 0.82,
+			maxWidth: isAvatar ? 384 : 1000,
+			maxHeight: isAvatar ? 384 : 1000,
+			quality: isAvatar ? 0.75 : 0.75,
 			cropSquare: isAvatar,
 		});
 	}

@@ -71,7 +71,7 @@ export default function OrdersPage() {
 	const [endDate, setEndDate] = useState("");
 	const [datePreset, setDatePreset] = useState("all");
 	const [page, setPage] = useState(1);
-	const pageSize = 50;
+	const pageSize = 25;
 
 	const debouncedSearch = useDebounce(searchTerm, 300);
 

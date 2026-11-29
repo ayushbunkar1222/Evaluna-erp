@@ -716,7 +716,7 @@ export const ordersRouter = router({
 
 			const {
 				page = 1,
-				limit = 50,
+				limit = 25,
 				search,
 				status,
 				startDate,
