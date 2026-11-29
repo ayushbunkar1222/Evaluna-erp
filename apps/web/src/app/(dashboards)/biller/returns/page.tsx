@@ -29,7 +29,8 @@ export default function ReturnsReviewPage() {
 	const { data: returns, isLoading } = trpc.salesReturns.list.useQuery(
 		undefined,
 		{
-			staleTime: 10_000,
+			staleTime: 5 * 60 * 1000,
+			refetchOnWindowFocus: false,
 		},
 	);
 

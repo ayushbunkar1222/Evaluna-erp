@@ -22,6 +22,7 @@ import {
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import { cachedQuery } from "@/lib/cache/redis-cache";
 import {
 	deductStockForOrder,
 	adjustStockForOrderQuantityChange,
@@ -32,7 +33,8 @@ import { protectedProcedure, router } from "@/lib/trpc/init";
 export const posRouter = router({
 	catalog: protectedProcedure.query(async ({ ctx }) => {
 		const targetBranchId = ctx.user?.branchId || 1;
-		const todayStr = new Date().toISOString().split("T")[0];
+		return cachedQuery(`pos:catalog:${targetBranchId}`, 60, async () => {
+			const todayStr = new Date().toISOString().split("T")[0];
 
 		// Fetch full products catalog (up to 1000 items) with branch inventory stock and today's active daily discounts
 		const [catalog, activeDiscounts] = await Promise.all([
@@ -203,6 +205,7 @@ export const posRouter = router({
 						? "low_stock"
 						: "in_stock",
 			};
+		});
 		});
 	}),
 

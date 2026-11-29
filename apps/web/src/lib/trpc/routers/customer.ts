@@ -43,7 +43,15 @@ const BROWSE_CACHE_TTL_SECONDS = 120; // 2 min (invalidated immediately on stock
 
 export function invalidateBrowseProductsCache() {
 	clearMemoryCacheByPrefix(BROWSE_CACHE_PREFIX);
-	void invalidateCache(BROWSE_DEFAULT_KEY);
+	clearMemoryCacheByPrefix("pos:catalog:");
+	clearMemoryCacheByPrefix("products:dashboard_stats");
+	void invalidateCache(
+		BROWSE_DEFAULT_KEY,
+		"pos:catalog:1",
+		"pos:catalog:2",
+		"pos:catalog:3",
+		"products:dashboard_stats",
+	);
 }
 
 export type StockStatusTier =

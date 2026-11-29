@@ -24,11 +24,12 @@ import { trpc } from "@/lib/trpc/client";
 export default function BillerDashboard() {
 	const { data, isLoading } = trpc.biller.dashboardOverview.useQuery(
 		undefined,
-		{ staleTime: 30_000, refetchOnWindowFocus: false },
+		{ staleTime: 5 * 60 * 1000, refetchOnWindowFocus: false },
 	);
 
 	const { data: returnsData } = trpc.salesReturns.list.useQuery(undefined, {
-		staleTime: 30_000,
+		staleTime: 5 * 60 * 1000,
+		refetchOnWindowFocus: false,
 	});
 
 	const pendingReturnsCount =

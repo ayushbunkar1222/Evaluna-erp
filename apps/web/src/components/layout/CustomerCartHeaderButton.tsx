@@ -14,7 +14,7 @@ export function CustomerCartHeaderButton() {
 
 	const { data: serverCart } = trpc.customer.getCart.useQuery(undefined, {
 		refetchOnWindowFocus: false,
-		staleTime: 10_000,
+		staleTime: 5 * 60 * 1000,
 		enabled: !!session?.user,
 	});
 

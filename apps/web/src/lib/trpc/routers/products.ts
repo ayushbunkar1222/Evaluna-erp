@@ -17,6 +17,7 @@ import {
 	sum,
 } from "drizzle-orm";
 import { z } from "zod";
+import { cachedQuery } from "@/lib/cache/redis-cache";
 import { db } from "@/lib/db";
 import { protectedProcedure, router } from "@/lib/trpc/init";
 import { toBilingualProductName } from "@/lib/utils/hindi-transliteration";
@@ -25,7 +26,8 @@ import { permProcedure } from "../util/auditor-procedures";
 
 export const productsRouter = router({
 	getDashboardStats: protectedProcedure.query(async ({ ctx }) => {
-		// Run consolidated SQL aggregations directly in the database
+		return cachedQuery("products:dashboard_stats", 120, async () => {
+			// Run consolidated SQL aggregations directly in the database
 		const [[productAgg], [lowStockAgg]] = await Promise.all([
 			db
 				.select({
@@ -64,6 +66,7 @@ export const productsRouter = router({
 			productsWithBarcodes: Number(productAgg?.productsWithBarcodes ?? 0),
 			lowStockProducts: Number(lowStockAgg?.count ?? 0),
 		};
+		});
 	}),
 
 	list: protectedProcedure
