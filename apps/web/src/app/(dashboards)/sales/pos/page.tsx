@@ -40,6 +40,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { PaymentModal } from "@/components/pos/payment-modal";
 import { SaleCompletionScreen } from "@/components/pos/SaleCompletionScreen";
@@ -2077,15 +2078,17 @@ function POSContent() {
 					)}
 				</ScrollArea>
 
-				{/* Permanent Mobile Action Bar (Catalog View) */}
-				{activeMobileTab === "catalog" && (
-					<div
-						className={`z-20 shrink-0 border-t p-2.5 shadow-lg backdrop-blur-md md:hidden transition-all ${
-							cart.length > 0
-								? "border-primary/40 bg-background/98 ring-1 ring-primary/10 dark:bg-slate-900/98"
-								: "border-border/60 bg-background/95"
-						}`}
-					>
+				{/* Permanent Mobile Action Bar (Catalog View) — Portaled to document.body so it stays pinned above Mobile Bottom Nav */}
+				{activeMobileTab === "catalog" &&
+					typeof document !== "undefined" &&
+					createPortal(
+						<div
+							className={`fixed bottom-[calc(4.1rem+env(safe-area-inset-bottom,0px))] left-0 right-0 z-30 border-t p-2.5 shadow-lg backdrop-blur-md md:hidden transition-all ${
+								cart.length > 0
+									? "border-primary/40 bg-background/98 ring-1 ring-primary/10 dark:bg-slate-900/98"
+									: "border-border/60 bg-background/95"
+							}`}
+						>
 						<div className="flex items-center justify-between gap-2">
 							{/* Cart total & item count preview with link to Cart tab */}
 							<button
@@ -2155,7 +2158,8 @@ function POSContent() {
 								</Button>
 							</div>
 						</div>
-					</div>
+					</div>,
+					document.body,
 				)}
 			</div>
 
