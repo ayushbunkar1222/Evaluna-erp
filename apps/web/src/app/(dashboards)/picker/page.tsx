@@ -46,6 +46,17 @@ import {
 	StaggerItem,
 	StaggerList,
 } from "@/lib/animations";
+import {
+	MobileCollapsibleSection,
+	MobileCompactList,
+	MobileHeader,
+	MobileListRow,
+	MobileMetricGrid,
+	MobileMetricTile,
+	MobileQuickAction,
+	MobileQuickActionGrid,
+	MobileSection,
+} from "@/components/shared/mobile-dashboard";
 import { useTRPC } from "@/lib/trpc/client";
 import { formatQty } from "@/lib/utils";
 
@@ -127,6 +138,137 @@ export default function PickerDashboard() {
 
 	return (
 		<PageTransition className="flex w-full min-w-0 max-w-full flex-col gap-4 sm:gap-6">
+			{/* Mobile-First Dedicated Layout */}
+			<div className="space-y-4 md:hidden">
+				<MobileHeader
+					title={t("picker.pickerDashboard")}
+					subtitle={t("picker.orderPickingTaskManagement")}
+					icon={PackageIcon}
+					actions={
+						<Button
+							size="sm"
+							className="h-9 bg-emerald-600 px-2.5 text-white text-xs hover:bg-emerald-700"
+							disabled={claimNextMutation.isPending}
+							onClick={() => claimNextMutation.mutate()}
+						>
+							<ZapIcon className="mr-1 h-3.5 w-3.5" />
+							{claimNextMutation.isPending ? "..." : "Claim"}
+						</Button>
+					}
+				/>
+
+				<MobileSection title="Picking Summary">
+					<MobileMetricGrid cols={2}>
+						<MobileMetricTile
+							label="Pending Lists"
+							value={stats?.pendingCount || 0}
+							subtext="Waiting to pick"
+							icon={ClockIcon}
+							tone="amber"
+							href="/picker/pending"
+						/>
+						<MobileMetricTile
+							label="In Progress"
+							value={stats?.inProgressCount || 0}
+							subtext="Active now"
+							icon={PlaySquareIcon}
+							tone="blue"
+							href="/picker/active"
+						/>
+						<MobileMetricTile
+							label="Completed"
+							value={stats?.completedCount || 0}
+							subtext="Picked today"
+							icon={PackageCheckIcon}
+							tone="emerald"
+							href="/picker/completed"
+						/>
+						<MobileMetricTile
+							label="Total Items"
+							value={formatQty(stats?.totalItemsPicked || 0)}
+							subtext="Units handled"
+							icon={TrendingUpIcon}
+							tone="purple"
+							href="/picker/reports"
+						/>
+					</MobileMetricGrid>
+				</MobileSection>
+
+				<MobileSection title="Quick Actions">
+					<MobileQuickActionGrid>
+						<MobileQuickAction
+							label={t("picker.startPicking")}
+							description="Resume active task"
+							icon={PlaySquareIcon}
+							tone="blue"
+							href="/picker/active"
+						/>
+						<MobileQuickAction
+							label="Pending Queue"
+							description="All open pick lists"
+							icon={CheckSquareIcon}
+							tone="amber"
+							badge={stats?.pendingCount || 0}
+							href="/picker/pending"
+						/>
+						<MobileQuickAction
+							label="Van Stock"
+							description="Vehicle loadouts"
+							icon={TruckIcon}
+							tone="emerald"
+							href="/picker/van-stock"
+						/>
+						<MobileQuickAction
+							label="Completed"
+							description="Pick history"
+							icon={CalendarCheckIcon}
+							tone="purple"
+							href="/picker/completed"
+						/>
+					</MobileQuickActionGrid>
+				</MobileSection>
+
+				<MobileSection
+					title="Recent Pick Tasks"
+					rightContent={
+						<div className="flex items-center gap-1">
+							{(["all", "today", "yesterday"] as const).map((preset) => (
+								<button
+									key={preset}
+									type="button"
+									onClick={() => setDatePreset(preset)}
+									className={`rounded-md px-2 py-1 text-[10px] font-semibold capitalize ${
+										datePreset === preset
+											? "bg-blue-600 text-white"
+											: "bg-muted text-muted-foreground"
+									}`}
+								>
+									{preset}
+								</button>
+							))}
+						</div>
+					}
+				>
+					<MobileCompactList emptyText="No pick tasks found">
+						{filteredTasks.slice(0, 6).map((tItem: any, idx: number) => (
+							<MobileListRow
+								key={tItem.id || idx}
+								title={tItem.customerName || `Pick #${tItem.id}`}
+								subtitle={`${tItem.itemsCount || 0} items • ${tItem.status}`}
+								href={
+									tItem.numericId
+										? `/picker/active?id=${tItem.numericId}`
+										: "/picker/pending"
+								}
+								rightPrimary={tItem.status === "completed" ? "View" : "Pick →"}
+							/>
+						))}
+					</MobileCompactList>
+				</MobileSection>
+			</div>
+
+			{/* Desktop Layout (Preserved Intact) */}
+			<div className="hidden md:flex md:flex-col md:gap-6">
 			{/* Header */}
 			<div className="flex w-full min-w-0 flex-col justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
 				<div className="flex min-w-0 flex-col gap-1">
@@ -604,6 +746,7 @@ export default function PickerDashboard() {
 					</CardContent>
 				</Card>
 			</motion.div>
+			</div>
 		</PageTransition>
 	);
 }

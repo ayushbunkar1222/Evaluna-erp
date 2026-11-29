@@ -29,6 +29,17 @@ import {
 	StaggerItem,
 	StaggerList,
 } from "@/lib/animations";
+import {
+	MobileCollapsibleSection,
+	MobileCompactList,
+	MobileHeader,
+	MobileListRow,
+	MobileMetricGrid,
+	MobileMetricTile,
+	MobileQuickAction,
+	MobileQuickActionGrid,
+	MobileSection,
+} from "@/components/shared/mobile-dashboard";
 import { useTRPC } from "@/lib/trpc/client";
 import { formatCurrency } from "@/lib/utils";
 
@@ -98,6 +109,107 @@ export default function SalesDashboard() {
 
 	return (
 		<PageTransition className="container grid min-w-0 flex-1 items-start gap-4 sm:gap-6">
+			{/* Mobile-First Dedicated Layout */}
+			<div className="space-y-4 md:hidden">
+				<MobileHeader
+					title={t.title}
+					subtitle={t.subtitle}
+					icon={ShoppingCart}
+					actions={
+						<>
+							<Button
+								size="icon"
+								variant="outline"
+								onClick={() => setOffersModalOpen(true)}
+								className="h-9 w-9 border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+								aria-label="Offers"
+							>
+								<Sparkles className="h-4 w-4 text-amber-500" />
+							</Button>
+							<Button size="sm" className="h-9 px-2.5 text-xs" asChild>
+								<Link href="/sales/pos">
+									<ShoppingCart className="mr-1 h-4 w-4" /> POS
+								</Link>
+							</Button>
+						</>
+					}
+				/>
+
+				<MobileSection title={t.dailyGoalTitle}>
+					<MobileMetricGrid cols={2}>
+						<MobileMetricTile
+							label={t.todaySalesPrefix.replace(":", "")}
+							value={formatCurrency(todaySales, locale)}
+							subtext={`Goal: ${formatCurrency(dailyGoal, locale)}`}
+							icon={ShoppingCart}
+							tone="emerald"
+							href="/sales/orders"
+						/>
+						<MobileMetricTile
+							label="Target Progress"
+							value={`${progress}%`}
+							subtext="Daily achievement"
+							icon={Sparkles}
+							tone="amber"
+							href="/sales/targets"
+						/>
+					</MobileMetricGrid>
+				</MobileSection>
+
+				<MobileSection title="Quick Actions">
+					<MobileQuickActionGrid>
+						<MobileQuickAction
+							label={t.posTitle}
+							description={t.posDesc}
+							icon={ShoppingCart}
+							tone="blue"
+							href="/sales/pos"
+						/>
+						<MobileQuickAction
+							label={t.ordersTitle}
+							description={t.ordersDesc}
+							icon={ClipboardListIcon}
+							tone="purple"
+							href="/sales/orders"
+						/>
+						<MobileQuickAction
+							label={t.customersTitle}
+							description={t.customersDesc}
+							icon={UsersIcon}
+							tone="emerald"
+							href="/sales/customers"
+						/>
+						<MobileQuickAction
+							label={t.tillTitle}
+							description={t.tillDesc}
+							icon={ReceiptTextIcon}
+							tone="amber"
+							href="/sales/cashbook"
+						/>
+					</MobileQuickActionGrid>
+				</MobileSection>
+
+				<MobileSection
+					title={t.recentSalesTitle}
+					actionLabel={t.viewAll}
+					actionHref="/sales/orders"
+				>
+					<MobileCompactList emptyText={t.noSales}>
+						{recentOrders.slice(0, 5).map((ord: any) => (
+							<MobileListRow
+								key={ord.id}
+								title={ord.customerName || t.walkInLabel}
+								subtitle={`${t.orderIdLabel} #${ord.id} • ${ord.status}`}
+								rightPrimary={formatCurrency(Number(ord.total || 0), locale)}
+								href={`/sales/orders/${ord.id}`}
+							/>
+						))}
+					</MobileCompactList>
+				</MobileSection>
+			</div>
+
+			{/* Desktop Layout (Preserved Intact) */}
+			<div className="hidden md:grid md:gap-6">
 			<div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
 				<div className="flex flex-col gap-1">
 					<h1 className="font-bold text-foreground text-xl tracking-tight sm:text-2xl">
@@ -337,6 +449,7 @@ export default function SalesDashboard() {
 						</CardContent>
 					</Card>
 				</motion.div>
+			</div>
 			</div>
 			<WarehouseOffersModal
 				open={offersModalOpen}

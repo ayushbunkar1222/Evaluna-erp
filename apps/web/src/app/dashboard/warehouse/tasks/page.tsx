@@ -37,6 +37,15 @@ import {
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { PageTransition } from "@/lib/animations";
+import {
+	MobileCollapsibleSection,
+	MobileCompactList,
+	MobileHeader,
+	MobileListRow,
+	MobileMetricGrid,
+	MobileMetricTile,
+	MobileSection,
+} from "@/components/shared/mobile-dashboard";
 import { useTRPC } from "@/lib/trpc/client";
 
 type TaskCategory = "all" | "picking" | "putaway" | "upc";
@@ -273,7 +282,108 @@ export default function TasksPage() {
 	};
 
 	return (
-		<PageTransition className="space-y-6 p-4 sm:p-6">
+		<PageTransition className="space-y-6 p-2 sm:p-6">
+			{/* Mobile-First Dedicated Layout */}
+			<div className="space-y-4 md:hidden">
+				<MobileHeader
+					title="WMS Task Manager"
+					subtitle="Picking, Put-Away & UPC tasks"
+					icon={ClipboardListIcon}
+					badge="Live"
+					actions={
+						<Button
+							variant="outline"
+							size="icon"
+							className="h-9 w-9"
+							onClick={() => {
+								refetchPicking();
+								refetchPutAway();
+								refetchUpc();
+							}}
+							aria-label="Refresh tasks"
+						>
+							<RefreshCwIcon className="h-4 w-4" />
+						</Button>
+					}
+				/>
+
+				<MobileSection title="Task Summary">
+					<MobileMetricGrid cols={2}>
+						<MobileMetricTile
+							label="Total Tasks"
+							value={stats.total}
+							icon={ClipboardListIcon}
+							tone="blue"
+						/>
+						<MobileMetricTile
+							label="Put-Away"
+							value={stats.putAwayCount}
+							icon={BoxesIcon}
+							tone="purple"
+						/>
+						<MobileMetricTile
+							label="Picking"
+							value={stats.pickingCount}
+							icon={PackageCheckIcon}
+							tone="amber"
+						/>
+						<MobileMetricTile
+							label="Unassigned"
+							value={stats.unassignedCount}
+							icon={AlertTriangleIcon}
+							tone="rose"
+						/>
+					</MobileMetricGrid>
+				</MobileSection>
+
+				<div className="space-y-2">
+					<div className="relative">
+						<SearchIcon className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+						<Input
+							placeholder="Search task #, operator, ref..."
+							className="h-10 pl-9 text-xs"
+							value={searchQuery}
+							onChange={(e) => setSearchQuery(e.target.value)}
+						/>
+					</div>
+					<div className="flex flex-wrap gap-1.5">
+						{(["all", "putaway", "picking", "upc"] as const).map((cat) => (
+							<button
+								key={cat}
+								type="button"
+								onClick={() => setCategoryTab(cat)}
+								className={`min-h-[34px] rounded-lg px-2.5 py-1 text-xs font-semibold capitalize ${
+									categoryTab === cat
+										? "bg-primary text-primary-foreground"
+										: "bg-muted text-muted-foreground"
+								}`}
+							>
+								{cat === "putaway" ? "Put-Away" : cat === "upc" ? "UPC" : cat}
+							</button>
+						))}
+					</div>
+				</div>
+
+				<MobileSection title={`Tasks (${filteredTasks.length})`}>
+					<MobileCompactList emptyText="No tasks match filter">
+						{filteredTasks.slice(0, 15).map((task) => (
+							<MobileListRow
+								key={`${task.category}-${task.rawId}`}
+								title={`${task.id} • ${task.type}`}
+								subtitle={`${task.reference} • ${task.operator || "Unassigned"}`}
+								badge={
+									<Badge variant="outline" className="text-[10px]">
+										{task.status}
+									</Badge>
+								}
+							/>
+						))}
+					</MobileCompactList>
+				</MobileSection>
+			</div>
+
+			{/* Desktop Layout (Preserved Intact) */}
+			<div className="hidden md:block md:space-y-6">
 			{/* Page Header */}
 			<div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
 				<div>
@@ -661,6 +771,7 @@ export default function TasksPage() {
 					)}
 				</CardContent>
 			</Card>
+			</div>
 		</PageTransition>
 	);
 }

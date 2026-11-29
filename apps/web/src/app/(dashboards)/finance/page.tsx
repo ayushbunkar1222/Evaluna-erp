@@ -34,6 +34,17 @@ import {
 	StaggerItem,
 	StaggerList,
 } from "@/lib/animations";
+import {
+	MobileCollapsibleSection,
+	MobileCompactList,
+	MobileHeader,
+	MobileListRow,
+	MobileMetricGrid,
+	MobileMetricTile,
+	MobileQuickAction,
+	MobileQuickActionGrid,
+	MobileSection,
+} from "@/components/shared/mobile-dashboard";
 import { useTRPC } from "@/lib/trpc/client";
 import { formatCurrency } from "@/lib/utils";
 
@@ -76,6 +87,148 @@ export default function FinanceDashboard() {
 
 	return (
 		<PageTransition className="container grid min-w-0 flex-1 items-start gap-4 sm:gap-6">
+			{/* Mobile-First Dedicated Layout */}
+			<div className="space-y-4 md:hidden">
+				<MobileHeader
+					title="Finance"
+					subtitle="Revenue, cash & ledger overview"
+					icon={IndianRupee}
+					actions={
+						<>
+							<Button
+								size="sm"
+								onClick={() => setFuelModalOpen(true)}
+								className="h-9 bg-amber-600 px-2.5 text-white text-xs hover:bg-amber-700"
+							>
+								<FuelIcon className="h-4 w-4" />
+							</Button>
+							<Button
+								size="sm"
+								onClick={() => setQuickExpenseModalOpen(true)}
+								className="h-9 bg-blue-600 px-2.5 text-white text-xs hover:bg-blue-700"
+							>
+								<PlusCircle className="mr-1 h-4 w-4" />
+								{locale === "hi" ? "खर्च" : "Expense"}
+							</Button>
+						</>
+					}
+				/>
+
+				<MobileSection title="Key Metrics">
+					<MobileMetricGrid cols={2}>
+						<MobileMetricTile
+							label="Revenue"
+							value={formatCurrency(stats?.monthlyRevenue || 0, locale)}
+							icon={TrendingUpIcon}
+							tone="emerald"
+						/>
+						<MobileMetricTile
+							label="Net Profit"
+							value={formatCurrency(stats?.netProfit || 0, locale)}
+							icon={IndianRupee}
+							tone="blue"
+						/>
+						<MobileMetricTile
+							label="Cash Balance"
+							value={formatCurrency(
+								stats?.cashBalance ?? stats?.todaysCash ?? 0,
+								locale,
+							)}
+							icon={CreditCardIcon}
+							tone="amber"
+							href="/finance/cashbook"
+						/>
+						<MobileMetricTile
+							label="Unpaid Invoices"
+							value={stats?.unpaidInvoicesCount || 0}
+							subtext="Pending"
+							icon={FileTextIcon}
+							tone="rose"
+							href="/finance/invoices"
+						/>
+					</MobileMetricGrid>
+				</MobileSection>
+
+				<MobileSection title="Quick Actions">
+					<MobileQuickActionGrid>
+						<MobileQuickAction
+							label="Invoices"
+							description="Billing & dues"
+							icon={FileTextIcon}
+							tone="blue"
+							href="/finance/invoices"
+						/>
+						<MobileQuickAction
+							label="Transactions"
+							description="All entries"
+							icon={IndianRupee}
+							tone="emerald"
+							href="/finance/transactions"
+						/>
+						<MobileQuickAction
+							label="Driver Cash"
+							description="Collections"
+							icon={CreditCardIcon}
+							tone="amber"
+							href="/finance/driver-collections"
+						/>
+						<MobileQuickAction
+							label="Customer Ledgers"
+							description="Receivables"
+							icon={CalculatorIcon}
+							tone="purple"
+							href="/finance/customer-ledgers"
+						/>
+					</MobileQuickActionGrid>
+				</MobileSection>
+
+				<MobileSection
+					title="Recent Transactions"
+					actionLabel="View All"
+					actionHref="/finance/transactions"
+				>
+					<MobileCompactList emptyText="Recent transactions will appear here">
+						{(stats?.recentTransactions || []).slice(0, 5).map((tx: any) => (
+							<MobileListRow
+								key={tx.id}
+								title={tx.description}
+								subtitle={tx.date}
+								rightPrimary={`${tx.type === "in" || tx.type === "credit" ? "+" : "-"}${formatCurrency(tx.amount, locale)}`}
+							/>
+						))}
+					</MobileCompactList>
+				</MobileSection>
+
+				<MobileCollapsibleSection title="Payables, Receivables & Tax">
+					<MobileMetricGrid cols={2}>
+						<MobileMetricTile
+							label="Receivables"
+							value={formatCurrency(stats?.totalReceivables || 0, locale)}
+							subtext={`Overdue: ${formatCurrency(stats?.overdueReceivables || 0, locale)}`}
+							tone="blue"
+						/>
+						<MobileMetricTile
+							label="Payables"
+							value={formatCurrency(stats?.totalPayables || 0, locale)}
+							subtext={`Overdue: ${formatCurrency(stats?.overduePayables || 0, locale)}`}
+							tone="rose"
+						/>
+						<MobileMetricTile
+							label="Total Expenses"
+							value={formatCurrency(stats?.totalExpenses || 0, locale)}
+							tone="amber"
+						/>
+						<MobileMetricTile
+							label="GST / Tax"
+							value={formatCurrency(stats?.gstLiability || 0, locale)}
+							tone="purple"
+						/>
+					</MobileMetricGrid>
+				</MobileCollapsibleSection>
+			</div>
+
+			{/* Desktop Layout (Preserved Intact) */}
+			<div className="hidden md:grid md:gap-6">
 			<div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
 				<div className="flex flex-col gap-1">
 					<h1 className="font-bold text-foreground text-xl tracking-tight sm:text-2xl">
@@ -279,6 +432,7 @@ export default function FinanceDashboard() {
 					</CardContent>
 				</Card>
 			</motion.div>
+			</div>
 
 			{/* Transport & Fuel Expense Modal */}
 			<TransportFuelExpenseModal

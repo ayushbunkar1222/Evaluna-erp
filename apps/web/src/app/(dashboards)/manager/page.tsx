@@ -33,6 +33,17 @@ import {
 	StaggerItem,
 	StaggerList,
 } from "@/lib/animations";
+import {
+	MobileCollapsibleSection,
+	MobileCompactList,
+	MobileHeader,
+	MobileListRow,
+	MobileMetricGrid,
+	MobileMetricTile,
+	MobileQuickAction,
+	MobileQuickActionGrid,
+	MobileSection,
+} from "@/components/shared/mobile-dashboard";
 import { useTRPC } from "@/lib/trpc/client";
 import { formatCurrency } from "@/lib/utils";
 
@@ -128,6 +139,167 @@ export default function ManagerDashboard() {
 
 	return (
 		<PageTransition className="space-y-6">
+			{/* Mobile-First Dedicated Layout */}
+			<div className="space-y-4 md:hidden">
+				<MobileHeader
+					title={t("managerControlCenter")}
+					subtitle={t("managerControlSub")}
+					icon={UsersIcon}
+					actions={
+						<Button size="sm" className="h-9 px-2.5 text-xs" asChild>
+							<Link href="/manager/tasks">
+								<PlayIcon className="mr-1 h-3.5 w-3.5" /> Task
+							</Link>
+						</Button>
+					}
+				/>
+
+				<MobileSection title="Summary Metrics">
+					<MobileMetricGrid cols={2}>
+						<MobileMetricTile
+							label="7d Revenue"
+							value={formatCurrency(weeklySummary.revenue, locale)}
+							subtext={`${weeklySummary.orders} orders`}
+							icon={IndianRupeeIcon}
+							tone="emerald"
+							href="/manager/reports"
+						/>
+						<MobileMetricTile
+							label="Pending Approvals"
+							value={pendingApprovals.length}
+							subtext="Needs review"
+							icon={FileCheckIcon}
+							tone="amber"
+							href="/manager/approvals"
+						/>
+						<MobileMetricTile
+							label="Exceptions"
+							value={exceptions.length}
+							subtext="Alerts"
+							icon={AlertTriangleIcon}
+							tone="rose"
+							href="/manager/exceptions"
+						/>
+						<MobileMetricTile
+							label="Active Team"
+							value={employees.length}
+							subtext="Staff online"
+							icon={UsersIcon}
+							tone="blue"
+							href="/manager/team"
+						/>
+					</MobileMetricGrid>
+				</MobileSection>
+
+				<MobileSection title="Quick Actions">
+					<MobileQuickActionGrid>
+						<MobileQuickAction
+							label="Team Tasks"
+							description="Assign & track"
+							icon={PlayIcon}
+							tone="blue"
+							href="/manager/tasks"
+						/>
+						<MobileQuickAction
+							label="Approvals"
+							description="Leaves & expenses"
+							icon={FileCheckIcon}
+							tone="amber"
+							badge={pendingApprovals.length}
+							href="/manager/approvals"
+						/>
+						<MobileQuickAction
+							label="Van Planning"
+							description="Stock & routes"
+							icon={TruckIcon}
+							tone="purple"
+							href="/manager/van-stock-planning"
+						/>
+						<MobileQuickAction
+							label="Activity Log"
+							description="Live timeline"
+							icon={HistoryIcon}
+							tone="cyan"
+							href="/manager/activity"
+						/>
+					</MobileQuickActionGrid>
+				</MobileSection>
+
+				<MobileSection
+					title="Pending Approvals"
+					actionLabel="View All"
+					actionHref="/manager/approvals"
+				>
+					<MobileCompactList emptyText="No pending approvals">
+						{pendingApprovals.slice(0, 4).map((app: any) => (
+							<MobileListRow
+								key={app.id}
+								title={app.title || app.type || `Approval #${app.id}`}
+								subtitle={app.requester_name || app.description || "Pending"}
+								actions={
+									<div className="flex items-center gap-1">
+										<Button
+											size="icon"
+											variant="outline"
+											className="h-9 w-9 border-emerald-500/40 text-emerald-600"
+											disabled={reviewApprovalMutation.isPending}
+											onClick={() => handleAction(app.id, "approved")}
+											aria-label="Approve"
+										>
+											<CheckCircle2Icon className="h-4 w-4" />
+										</Button>
+										<Button
+											size="icon"
+											variant="outline"
+											className="h-9 w-9 border-rose-500/40 text-rose-600"
+											disabled={reviewApprovalMutation.isPending}
+											onClick={() => handleAction(app.id, "rejected")}
+											aria-label="Reject"
+										>
+											<XCircleIcon className="h-4 w-4" />
+										</Button>
+									</div>
+								}
+							/>
+						))}
+					</MobileCompactList>
+				</MobileSection>
+
+				<MobileCollapsibleSection
+					title="Exceptions & Alerts"
+					badge={exceptions.length}
+				>
+					<MobileCompactList emptyText={t("allSystemsNormal")}>
+						{exceptions.slice(0, 5).map((exc: any, idx: number) => (
+							<MobileListRow
+								key={exc.id || idx}
+								title={exc.title || exc.type || "Alert"}
+								subtitle={exc.description || exc.message}
+								icon={AlertTriangleIcon}
+							/>
+						))}
+					</MobileCompactList>
+				</MobileCollapsibleSection>
+
+				<MobileCollapsibleSection
+					title={t("liveTeamTimeline")}
+					badge={activity.length}
+				>
+					<MobileCompactList emptyText={t("noTeamActivityLogged")}>
+						{activity.slice(0, 5).map((act: any) => (
+							<MobileListRow
+								key={act.id}
+								title={act.action}
+								subtitle={new Date(act.created_at || "").toLocaleString()}
+								icon={HistoryIcon}
+							/>
+						))}
+					</MobileCompactList>
+				</MobileCollapsibleSection>
+			</div>
+
+			{/* Desktop Layout (Preserved Intact) */}
+			<div className="hidden md:block md:space-y-6">
 			{/* Page Header */}
 			<div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
 				<div>
@@ -559,6 +731,7 @@ export default function ManagerDashboard() {
 						</CardContent>
 					</Card>
 				</div>
+			</div>
 			</div>
 		</PageTransition>
 	);

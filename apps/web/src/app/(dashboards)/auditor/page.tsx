@@ -46,6 +46,17 @@ import {
 	StaggerItem,
 	StaggerList,
 } from "@/lib/animations";
+import {
+	MobileCollapsibleSection,
+	MobileCompactList,
+	MobileHeader,
+	MobileListRow,
+	MobileMetricGrid,
+	MobileMetricTile,
+	MobileQuickAction,
+	MobileQuickActionGrid,
+	MobileSection,
+} from "@/components/shared/mobile-dashboard";
 import { useTRPC } from "@/lib/trpc/client";
 
 export default function AuditorDashboard() {
@@ -82,6 +93,123 @@ export default function AuditorDashboard() {
 
 	return (
 		<PageTransition className="space-y-6">
+			{/* Mobile-First Dedicated Layout */}
+			<div className="space-y-4 md:hidden">
+				<MobileHeader
+					title="Auditor Console"
+					subtitle="Physical counts & inventory audits"
+					icon={ShieldIcon}
+					actions={
+						<>
+							<Button
+								variant="outline"
+								size="icon"
+								onClick={() => {
+									refetchStats();
+									refetchAudits();
+								}}
+								className="h-9 w-9"
+								aria-label="Refresh"
+							>
+								<RefreshCwIcon className="h-4 w-4" />
+							</Button>
+							<Button size="sm" asChild className="h-9 bg-blue-600 px-2.5 text-xs hover:bg-blue-700">
+								<Link href="/auditor/tasks">Tasks</Link>
+							</Button>
+						</>
+					}
+				/>
+
+				<MobileSection title="Audit Summary">
+					<MobileMetricGrid cols={2}>
+						<MobileMetricTile
+							label="Pending Audits"
+							value={pendingCount}
+							icon={ClockIcon}
+							tone="amber"
+							href="/auditor/tasks"
+						/>
+						<MobileMetricTile
+							label="In Progress"
+							value={inProgressCount}
+							icon={ActivityIcon}
+							tone="blue"
+							href="/auditor/tasks"
+						/>
+						<MobileMetricTile
+							label="Variances Found"
+							value={varianceCount}
+							icon={AlertTriangleIcon}
+							tone="rose"
+							href="/auditor/findings"
+						/>
+						<MobileMetricTile
+							label="Accuracy Rate"
+							value={`${accuracyRate}%`}
+							subtext={`${completedCount} completed`}
+							icon={ShieldCheckIcon}
+							tone="emerald"
+							href="/auditor/reports"
+						/>
+					</MobileMetricGrid>
+				</MobileSection>
+
+				<MobileSection title="Quick Actions">
+					<MobileQuickActionGrid>
+						<MobileQuickAction
+							label="Audit Tasks"
+							description="Start or resume count"
+							icon={ClipboardListIcon}
+							tone="blue"
+							badge={pendingCount + inProgressCount}
+							href="/auditor/tasks"
+						/>
+						<MobileQuickAction
+							label="Findings"
+							description="Review variances"
+							icon={ShieldAlertIcon}
+							tone="rose"
+							badge={varianceCount}
+							href="/auditor/findings"
+						/>
+						<MobileQuickAction
+							label="UPC Scanner"
+							description="Verify barcodes"
+							icon={BarcodeIcon}
+							tone="purple"
+							href="/auditor/upc"
+						/>
+						<MobileQuickAction
+							label="Reports"
+							description="Audit history"
+							icon={FileBarChartIcon}
+							tone="emerald"
+							href="/auditor/reports"
+						/>
+					</MobileQuickActionGrid>
+				</MobileSection>
+
+				<MobileSection
+					title="Active & Recent Audits"
+					actionLabel="All Tasks"
+					actionHref="/auditor/tasks"
+				>
+					<MobileCompactList emptyText="No audit tasks found">
+						{(audits || []).slice(0, 6).map((audit: any) => (
+							<MobileListRow
+								key={audit.id}
+								title={audit.title || `Audit #${audit.id}`}
+								subtitle={`${audit.status} • ${audit.branch_name || "Main"}`}
+								href={`/auditor/tasks/${audit.id}`}
+								rightPrimary={audit.status === "completed" ? "View" : "Count →"}
+							/>
+						))}
+					</MobileCompactList>
+				</MobileSection>
+			</div>
+
+			{/* Desktop Layout (Preserved Intact) */}
+			<div className="hidden md:block md:space-y-6">
 			{/* Header */}
 			<div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
 				<div>
@@ -488,6 +616,7 @@ export default function AuditorDashboard() {
 					)}
 				</CardContent>
 			</Card>
+			</div>
 		</PageTransition>
 	);
 }

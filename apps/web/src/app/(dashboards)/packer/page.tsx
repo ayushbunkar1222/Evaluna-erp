@@ -45,6 +45,17 @@ import {
 	PackVerificationModal,
 	type PackVerificationParcel,
 } from "@/components/packer/PackVerificationModal";
+import {
+	MobileCollapsibleSection,
+	MobileCompactList,
+	MobileHeader,
+	MobileListRow,
+	MobileMetricGrid,
+	MobileMetricTile,
+	MobileQuickAction,
+	MobileQuickActionGrid,
+	MobileSection,
+} from "@/components/shared/mobile-dashboard";
 import { useTRPC } from "@/lib/trpc/client";
 
 export default function PackerDashboard() {
@@ -179,6 +190,109 @@ export default function PackerDashboard() {
 				)}
 			</div>
 
+			{/* Mobile-First Dedicated Layout */}
+			<div className="space-y-4 md:hidden">
+				<MobileHeader
+					title={t("packerWorkspace")}
+					subtitle={t("packerWorkspaceSub")}
+					icon={BoxIcon}
+					actions={
+						<Button
+							size="sm"
+							className="h-9 bg-blue-600 px-2.5 text-white text-xs hover:bg-blue-700"
+							asChild
+						>
+							<Link href="/packer/pending">
+								<PackageIcon className="mr-1 h-3.5 w-3.5" /> Queue
+							</Link>
+						</Button>
+					}
+				/>
+
+				<MobileSection title="Packing Metrics">
+					<MobileMetricGrid cols={2}>
+						<MobileMetricTile
+							label="Pending Pack"
+							value={pendingPickLists?.length || stats?.pendingToPack || 0}
+							subtext="Ready for box"
+							icon={ClockIcon}
+							tone="amber"
+							href="/packer/pending"
+						/>
+						<MobileMetricTile
+							label="Packed Today"
+							value={stats?.packedToday || 0}
+							subtext="Completed"
+							icon={CheckCircle2Icon}
+							tone="emerald"
+							href="/packer/history"
+						/>
+						<MobileMetricTile
+							label="Total Packages"
+							value={stats?.totalPackages || historyList?.length || 0}
+							icon={ArchiveIcon}
+							tone="blue"
+							href="/packer/history"
+						/>
+						<MobileMetricTile
+							label="Van Stock"
+							value="Manage"
+							subtext="Vehicle loads"
+							icon={TruckIcon}
+							tone="purple"
+							href="/packer/van-stock"
+						/>
+					</MobileMetricGrid>
+				</MobileSection>
+
+				<MobileSection
+					title="Pending To Pack"
+					actionLabel="View All"
+					actionHref="/packer/pending"
+				>
+					<MobileCompactList emptyText="No orders pending packing">
+						{(pendingPickLists || []).slice(0, 5).map((item: any) => (
+							<MobileListRow
+								key={item.id || item.order_id}
+								title={item.customerName || `Order #${item.order_id || item.id}`}
+								subtitle={`${item.itemsCount || item.items?.length || 0} items`}
+								onClick={() => setSelectedPickList(item)}
+								rightPrimary="Pack →"
+							/>
+						))}
+					</MobileCompactList>
+				</MobileSection>
+
+				<MobileCollapsibleSection
+					title="Recent Packed Labels"
+					badge={historyList?.length || 0}
+				>
+					<MobileCompactList emptyText="No packed history yet">
+						{(historyList || []).slice(0, 5).map((pkg: any) => (
+							<MobileListRow
+								key={pkg.packageNumber}
+								title={pkg.customerName || `Order #${pkg.orderId}`}
+								subtitle={`${pkg.packageNumber} • ${pkg.packedAt}`}
+								actions={
+									<Button
+										variant="outline"
+										size="sm"
+										className="h-8 px-2 text-xs"
+										onClick={() =>
+											handlePrintLabel(pkg.packageNumber, pkg.orderId)
+										}
+									>
+										<PrinterIcon className="h-3.5 w-3.5" />
+									</Button>
+								}
+							/>
+						))}
+					</MobileCompactList>
+				</MobileCollapsibleSection>
+			</div>
+
+			{/* Desktop Layout (Preserved Intact) */}
+			<div className="hidden md:flex md:flex-col md:gap-6">
 			{/* Page Header */}
 			<div className="flex w-full min-w-0 max-w-full flex-col justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
 				<div className="flex min-w-0 flex-col gap-1">
@@ -590,6 +704,7 @@ export default function PackerDashboard() {
 					</CardContent>
 				</Card>
 			</motion.div>
+			</div>
 
 			{/* Double Verification Item Checklist & Pack Order Modal */}
 			<PackVerificationModal

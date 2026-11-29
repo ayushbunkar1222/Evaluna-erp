@@ -17,6 +17,14 @@ import {
 import Link from "next/link";
 import { useLocale } from "next-intl";
 import { PageTransition } from "@/lib/animations";
+import {
+	MobileHeader,
+	MobileMetricGrid,
+	MobileMetricTile,
+	MobileQuickAction,
+	MobileQuickActionGrid,
+	MobileSection,
+} from "@/components/shared/mobile-dashboard";
 import { useTRPC } from "@/lib/trpc/client";
 
 export default function CheckerDashboard() {
@@ -26,6 +34,72 @@ export default function CheckerDashboard() {
 
 	return (
 		<PageTransition className="container grid min-w-0 flex-1 items-start gap-4 sm:gap-6">
+			{/* Mobile-First Dedicated Layout */}
+			<div className="space-y-4 md:hidden">
+				<MobileHeader
+					title="Checker Console"
+					subtitle="QC & shipment readiness"
+					icon={ClipboardIcon}
+					actions={
+						<Button size="sm" className="h-9 px-2.5 text-xs" asChild>
+							<Link href="/checker/pending">Pending</Link>
+						</Button>
+					}
+				/>
+
+				<MobileSection title="Quality Control">
+					<MobileMetricGrid cols={2}>
+						<MobileMetricTile
+							label="Pending Checks"
+							value={(stats as any)?.pendingChecks ?? 0}
+							icon={ClipboardIcon}
+							tone="amber"
+							href="/checker/pending"
+						/>
+						<MobileMetricTile
+							label="Verified Today"
+							value={(stats as any)?.verifiedToday ?? 0}
+							icon={ActivityIcon}
+							tone="emerald"
+						/>
+						<MobileMetricTile
+							label="Checking Accuracy"
+							value={`${stats?.checkingAccuracy ?? 0}%`}
+							icon={TrendingUpIcon}
+							tone="purple"
+						/>
+						<MobileMetricTile
+							label="Assignments"
+							value={stats?.checkerAssignments ?? 0}
+							subtext="Active"
+							icon={UsersIcon}
+							tone="blue"
+						/>
+					</MobileMetricGrid>
+				</MobileSection>
+
+				<MobileSection title="Quick Actions">
+					<MobileQuickActionGrid>
+						<MobileQuickAction
+							label="Pending Checks"
+							description="Inspect packages"
+							icon={ClipboardIcon}
+							tone="amber"
+							href="/checker/pending"
+						/>
+						<MobileQuickAction
+							label="Warehouse"
+							description="Operations board"
+							icon={ActivityIcon}
+							tone="blue"
+							href="/dashboard/warehouse"
+						/>
+					</MobileQuickActionGrid>
+				</MobileSection>
+			</div>
+
+			{/* Desktop Layout (Preserved Intact) */}
+			<div className="hidden md:grid md:gap-6">
 			<div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
 				<div className="flex flex-col gap-1">
 					<h1 className="font-bold text-foreground text-xl tracking-tight sm:text-2xl">
@@ -109,6 +183,7 @@ export default function CheckerDashboard() {
 						</div>
 					</div>
 				</div>
+			</div>
 			</div>
 		</PageTransition>
 	);

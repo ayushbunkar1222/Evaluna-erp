@@ -26,6 +26,17 @@ import {
 	StaggerItem,
 	StaggerList,
 } from "@/lib/animations";
+import {
+	MobileCollapsibleSection,
+	MobileCompactList,
+	MobileHeader,
+	MobileListRow,
+	MobileMetricGrid,
+	MobileMetricTile,
+	MobileQuickAction,
+	MobileQuickActionGrid,
+	MobileSection,
+} from "@/components/shared/mobile-dashboard";
 import { useTRPC } from "@/lib/trpc/client";
 import { formatCurrency } from "@/lib/utils";
 
@@ -39,6 +50,147 @@ export default function HRDashboard() {
 
 	return (
 		<PageTransition className="container grid min-w-0 flex-1 items-start gap-4 sm:gap-6">
+			{/* Mobile-First Dedicated Layout */}
+			<div className="space-y-4 md:hidden">
+				<MobileHeader
+					title="HR Dashboard"
+					subtitle="Workforce, attendance & payroll"
+					icon={UsersIcon}
+					actions={
+						<Button size="sm" className="h-9 px-2.5 text-xs" asChild>
+							<Link href="/hr/leave">
+								<CalendarCheckIcon className="mr-1 h-4 w-4" /> Leave
+							</Link>
+						</Button>
+					}
+				/>
+
+				<MobileSection title="Workforce Summary">
+					<MobileMetricGrid cols={2}>
+						<MobileMetricTile
+							label="Employees"
+							value={stats?.totalEmployees || 0}
+							icon={UsersIcon}
+							tone="blue"
+							href="/hr/employees"
+						/>
+						<MobileMetricTile
+							label="Present Today"
+							value={stats?.presentToday || 0}
+							subtext={`On leave: ${stats?.onLeave || 0}`}
+							icon={CalendarCheckIcon}
+							tone="emerald"
+							href="/hr/attendance"
+						/>
+						<MobileMetricTile
+							label="Pending Leaves"
+							value={
+								leaveRequests?.filter((l) => l.status === "pending").length || 0
+							}
+							subtext={`Total: ${leaveRequests?.length || 0}`}
+							icon={ClockIcon}
+							tone="purple"
+							href="/hr/leave"
+						/>
+						<MobileMetricTile
+							label="Payroll Pending"
+							value={payroll?.filter((p) => p.status !== "paid").length || 0}
+							subtext={`Paid: ${payroll?.filter((p) => p.status === "paid").length || 0}`}
+							icon={BanknoteIcon}
+							tone="amber"
+							href="/hr/payroll"
+						/>
+					</MobileMetricGrid>
+				</MobileSection>
+
+				<MobileSection title="Quick Actions">
+					<MobileQuickActionGrid>
+						<MobileQuickAction
+							label="Employees"
+							description="Staff directory"
+							icon={UsersIcon}
+							tone="blue"
+							href="/hr/employees"
+						/>
+						<MobileQuickAction
+							label="Attendance"
+							description="Daily check-ins"
+							icon={CalendarCheckIcon}
+							tone="emerald"
+							href="/hr/attendance"
+						/>
+						<MobileQuickAction
+							label="Leave Requests"
+							description="Approve or reject"
+							icon={ClockIcon}
+							tone="purple"
+							href="/hr/leave"
+						/>
+						<MobileQuickAction
+							label="Payroll"
+							description="Salaries & slips"
+							icon={BanknoteIcon}
+							tone="amber"
+							href="/hr/payroll"
+						/>
+					</MobileQuickActionGrid>
+				</MobileSection>
+
+				<MobileSection
+					title="Pending Leave Requests"
+					actionLabel="View All"
+					actionHref="/hr/leave"
+				>
+					<MobileCompactList emptyText="No pending leave requests">
+						{(leaveRequests || [])
+							.filter((l) => l.status === "pending")
+							.slice(0, 4)
+							.map((leave: any) => (
+								<MobileListRow
+									key={leave.id}
+									title={leave.emp_name}
+									subtitle={leave.leave_type}
+									href={`/hr/leave/${leave.id}`}
+									rightPrimary="Review"
+								/>
+							))}
+					</MobileCompactList>
+				</MobileSection>
+
+				<MobileCollapsibleSection
+					title="Employees & Payroll Stats"
+					badge={employees?.length || 0}
+				>
+					<div className="space-y-3">
+						<MobileMetricGrid cols={2}>
+							<MobileMetricTile
+								label="New Hires"
+								value={stats?.newHiresThisMonth || 0}
+								tone="blue"
+							/>
+							<MobileMetricTile
+								label="Attrition"
+								value={`${stats?.attritionRate || 0}%`}
+								tone="rose"
+							/>
+						</MobileMetricGrid>
+						<MobileCompactList emptyText="No employees found">
+							{(employees || []).slice(0, 4).map((emp: any) => (
+								<MobileListRow
+									key={emp.id}
+									title={emp.name}
+									subtitle={emp.role || "Staff"}
+									rightPrimary={emp.status}
+									href="/hr/employees"
+								/>
+							))}
+						</MobileCompactList>
+					</div>
+				</MobileCollapsibleSection>
+			</div>
+
+			{/* Desktop Layout (Preserved Intact) */}
+			<div className="hidden md:grid md:gap-6">
 			<div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
 				<div className="flex flex-col gap-1">
 					<h1 className="font-bold text-foreground text-xl tracking-tight sm:text-2xl">
@@ -369,6 +521,7 @@ export default function HRDashboard() {
 					</CardContent>
 				</Card>
 			</motion.div>
+			</div>
 		</PageTransition>
 	);
 }

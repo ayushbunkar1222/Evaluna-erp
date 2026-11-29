@@ -19,6 +19,16 @@ import {
 import Link from "next/link";
 import { ActivityCard } from "@/components/shared/cards/activity-card";
 import { KpiCard } from "@/components/shared/cards/kpi-card";
+import {
+	MobileCompactList,
+	MobileHeader,
+	MobileListRow,
+	MobileMetricGrid,
+	MobileMetricTile,
+	MobileQuickAction,
+	MobileQuickActionGrid,
+	MobileSection,
+} from "@/components/shared/mobile-dashboard";
 import { trpc } from "@/lib/trpc/client";
 
 export default function BillerDashboard() {
@@ -81,7 +91,111 @@ export default function BillerDashboard() {
 	];
 
 	return (
-		<div className="space-y-6 p-6">
+		<div className="space-y-6 p-2 sm:p-6">
+			{/* Mobile-First Dedicated Layout */}
+			<div className="space-y-4 md:hidden">
+				<MobileHeader
+					title="Billing Console"
+					subtitle="POS, invoices & returns"
+					icon={ShoppingCart}
+					actions={
+						pendingReturnsCount > 0 ? (
+							<Button size="sm" variant="destructive" className="h-9 px-2.5 text-xs" asChild>
+								<Link href="/biller/returns">
+									<AlertCircle className="mr-1 h-4 w-4" /> {pendingReturnsCount}
+								</Link>
+							</Button>
+						) : (
+							<Button size="sm" className="h-9 px-2.5 text-xs" asChild>
+								<Link href="/biller/pos">POS</Link>
+							</Button>
+						)
+					}
+				/>
+
+				<MobileSection title="Today's Summary">
+					<MobileMetricGrid cols={2}>
+						<MobileMetricTile
+							label="Total Sales"
+							value={`₹${metrics.totalSales.toFixed(2)}`}
+							subtext="+12.5% vs yesterday"
+							icon={IndianRupee}
+							tone="emerald"
+							href="/biller/billing"
+						/>
+						<MobileMetricTile
+							label="Total Bills"
+							value={metrics.totalBills}
+							subtext="+5 from yesterday"
+							icon={ShoppingCart}
+							tone="blue"
+							href="/biller/pos"
+						/>
+						<MobileMetricTile
+							label="Avg Bill Value"
+							value={`₹${metrics.avgBillValue.toFixed(2)}`}
+							icon={TrendingUp}
+							tone="purple"
+						/>
+						<MobileMetricTile
+							label="Active Cashiers"
+							value={metrics.activeCashiers}
+							icon={Users}
+							tone="amber"
+						/>
+					</MobileMetricGrid>
+				</MobileSection>
+
+				<MobileSection title="Quick Actions">
+					<MobileQuickActionGrid>
+						<MobileQuickAction
+							label="New POS Bill"
+							description="Create invoice"
+							icon={ShoppingCart}
+							tone="blue"
+							href="/biller/pos"
+						/>
+						<MobileQuickAction
+							label="Customers"
+							description="Search & ledgers"
+							icon={Users}
+							tone="emerald"
+							href="/biller/customers"
+						/>
+						<MobileQuickAction
+							label="Payments"
+							description="Cash & UPI dues"
+							icon={IndianRupee}
+							tone="purple"
+							href="/biller/payments"
+						/>
+						<MobileQuickAction
+							label="Returns"
+							description="Process refunds"
+							icon={AlertCircle}
+							tone="rose"
+							badge={pendingReturnsCount}
+							href="/biller/returns"
+						/>
+					</MobileQuickActionGrid>
+				</MobileSection>
+
+				<MobileSection title="Recent Activity" actionLabel="Payments" actionHref="/biller/payments">
+					<MobileCompactList emptyText="No recent billing activity">
+						{activities.map((act: any) => (
+							<MobileListRow
+								key={act.id}
+								title={act.title}
+								subtitle={act.description}
+								rightSecondary={act.time}
+							/>
+						))}
+					</MobileCompactList>
+				</MobileSection>
+			</div>
+
+			{/* Desktop Layout (Preserved Intact) */}
+			<div className="hidden md:block md:space-y-6">
 			<div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
 				<h1 className="font-bold text-2xl tracking-tight">
 					Today's Sales Overview
@@ -153,6 +267,7 @@ export default function BillerDashboard() {
 						))}
 					</motion.div>
 				</div>
+			</div>
 			</div>
 		</div>
 	);

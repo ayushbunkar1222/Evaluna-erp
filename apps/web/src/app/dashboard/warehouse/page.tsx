@@ -32,6 +32,17 @@ import {
 	StaggerItem,
 	StaggerList,
 } from "@/lib/animations";
+import {
+	MobileCollapsibleSection,
+	MobileCompactList,
+	MobileHeader,
+	MobileListRow,
+	MobileMetricGrid,
+	MobileMetricTile,
+	MobileQuickAction,
+	MobileQuickActionGrid,
+	MobileSection,
+} from "@/components/shared/mobile-dashboard";
 import { useTRPC } from "@/lib/trpc/client";
 
 export default function WMSDashboardOverview() {
@@ -107,7 +118,113 @@ export default function WMSDashboardOverview() {
 	];
 
 	return (
-		<PageTransition className="container mx-auto space-y-6 p-4 sm:p-6">
+		<PageTransition className="container mx-auto space-y-6 p-2 sm:p-6">
+			{/* Mobile-First Dedicated Layout */}
+			<div className="space-y-4 md:hidden">
+				<MobileHeader
+					title="Warehouse"
+					subtitle="Bhopal Main Warehouse"
+					icon={BoxesIcon}
+					badge="Live"
+					actions={
+						<Button size="sm" className="h-9 px-2.5 text-xs" asChild>
+							<Link href="/dashboard/warehouse/tasks">
+								<ClipboardListIcon className="mr-1 h-3.5 w-3.5" /> Tasks
+							</Link>
+						</Button>
+					}
+				/>
+
+				<MobileSection title="Live Queues">
+					<MobileMetricGrid cols={2}>
+						<MobileMetricTile
+							label="Orders Waiting"
+							value={statsLoading ? "..." : (stats?.ordersWaiting ?? 0)}
+							subtext="Pick allocation"
+							icon={ClipboardListIcon}
+							tone="blue"
+							href="/dashboard/warehouse/picking"
+						/>
+						<MobileMetricTile
+							label="Receiving"
+							value={statsLoading ? "..." : (stats?.receivingQueue ?? 0)}
+							subtext="Inbound POs"
+							icon={TruckIcon}
+							tone="amber"
+							href="/dashboard/warehouse/receiving"
+						/>
+						<MobileMetricTile
+							label="Put-Away"
+							value={statsLoading ? "..." : (stats?.putAwayQueue ?? 0)}
+							subtext="Bin placement"
+							icon={BoxesIcon}
+							tone="purple"
+							href="/dashboard/warehouse/put-away"
+						/>
+						<MobileMetricTile
+							label="Packing Queue"
+							value={statsLoading ? "..." : (stats?.packingQueue ?? 0)}
+							subtext="Box sealing"
+							icon={PackageIcon}
+							tone="emerald"
+							href="/dashboard/warehouse/packing"
+						/>
+					</MobileMetricGrid>
+				</MobileSection>
+
+				<MobileSection title="Quick Actions">
+					<MobileQuickActionGrid>
+						<MobileQuickAction
+							label="Picking Ops"
+							description={`${stats?.pickingQueue ?? 0} active`}
+							icon={CheckSquareIcon}
+							tone="amber"
+							href="/dashboard/warehouse/picking"
+						/>
+						<MobileQuickAction
+							label="Put-Away"
+							description="Assign & place"
+							icon={BoxesIcon}
+							tone="purple"
+							href="/dashboard/warehouse/put-away"
+						/>
+						<MobileQuickAction
+							label="Task Manager"
+							description="All operators"
+							icon={UserCheckIcon}
+							tone="blue"
+							href="/dashboard/warehouse/tasks"
+						/>
+						<MobileQuickAction
+							label="Stock & Bins"
+							description="Inventory levels"
+							icon={TrendingUpIcon}
+							tone="cyan"
+							href="/dashboard/warehouse/stock"
+						/>
+					</MobileQuickActionGrid>
+				</MobileSection>
+
+				<MobileCollapsibleSection
+					title="Recent Audit Activity"
+					badge={genStats?.recentActivity?.length || 0}
+				>
+					<MobileCompactList emptyText="No recent audit log entries.">
+						{(genStats?.recentActivity || []).slice(0, 5).map((act: any, i: number) => (
+							<MobileListRow
+								key={i}
+								title={act.action}
+								subtitle={`Operator: ${act.user}`}
+								rightSecondary={act.time}
+								icon={ActivityIcon}
+							/>
+						))}
+					</MobileCompactList>
+				</MobileCollapsibleSection>
+			</div>
+
+			{/* Desktop Layout (Preserved Intact) */}
+			<div className="hidden md:block md:space-y-6">
 			{/* Welcome Banner */}
 			<div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-border/60 bg-card/90 p-6 shadow-xs backdrop-blur-md md:flex-row md:items-center">
 				<div className="space-y-1">
@@ -500,6 +617,7 @@ export default function WMSDashboardOverview() {
 						</CardContent>
 					</Card>
 				</div>
+			</div>
 			</div>
 		</PageTransition>
 	);

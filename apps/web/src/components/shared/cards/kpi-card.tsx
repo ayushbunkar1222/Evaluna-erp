@@ -26,16 +26,16 @@ export function KpiCard({
 }: KpiCardProps) {
 	return (
 		<Card className="transition-shadow hover:shadow-md">
-			<CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-				<CardTitle className="font-medium text-muted-foreground text-sm">
+			<CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 pb-1.5 sm:p-6 sm:pb-2">
+				<CardTitle className="font-medium text-muted-foreground text-xs sm:text-sm">
 					{title}
 				</CardTitle>
-				<div className="rounded-lg bg-primary/10 p-2">
-					<Icon className="h-4 w-4 text-primary" />
+				<div className="rounded-lg bg-primary/10 p-1.5 sm:p-2">
+					<Icon className="h-3.5 w-3.5 text-primary sm:h-4 sm:w-4" />
 				</div>
 			</CardHeader>
-			<CardContent>
-				<div className="font-bold text-2xl">{value}</div>
+			<CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
+				<div className="font-bold text-lg sm:text-2xl">{value}</div>
 
 				{trend !== undefined ? (
 					<div className="mt-1 flex items-center gap-1">

@@ -28,6 +28,17 @@ import {
 	StaggerItem,
 	StaggerList,
 } from "@/lib/animations";
+import {
+	MobileCollapsibleSection,
+	MobileCompactList,
+	MobileHeader,
+	MobileListRow,
+	MobileMetricGrid,
+	MobileMetricTile,
+	MobileQuickAction,
+	MobileQuickActionGrid,
+	MobileSection,
+} from "@/components/shared/mobile-dashboard";
 import { useTRPC } from "@/lib/trpc/client";
 import { formatCurrency } from "@/lib/utils";
 
@@ -57,6 +68,104 @@ export default function ExecutiveDashboard() {
 
 	return (
 		<PageTransition className="container grid min-w-0 flex-1 items-start gap-4 sm:gap-6">
+			{/* Mobile-First Dedicated Layout */}
+			<div className="space-y-4 md:hidden">
+				<MobileHeader
+					title="Executive Console"
+					subtitle="Company-wide KPIs & 30d rollup"
+					icon={ChartLineIcon}
+					actions={
+						<Button size="icon" variant="outline" className="h-9 w-9" asChild>
+							<Link href="/settings" aria-label="Settings">
+								<ChartLineIcon className="h-4 w-4" />
+							</Link>
+						</Button>
+					}
+				/>
+
+				<MobileSection title="30-Day Rollup & KPIs">
+					<MobileMetricGrid cols={2}>
+						<MobileMetricTile
+							label="30d Revenue"
+							value={formatCurrency(rollupSummary.totalRevenue, locale)}
+							subtext={`${rollupSummary.totalOrders} orders`}
+							icon={BanknoteIcon}
+							tone="emerald"
+						/>
+						<MobileMetricTile
+							label="Completed Orders"
+							value={rollupSummary.completedOrders}
+							subtext={`Tax: ${formatCurrency(rollupSummary.totalTax, locale)}`}
+							icon={TrendingUpIcon}
+							tone="blue"
+						/>
+						<MobileMetricTile
+							label="Active Staff"
+							value={(stats as any)?.activeEmployees || 0}
+							icon={UsersIcon}
+							tone="purple"
+						/>
+						<MobileMetricTile
+							label="Warehouses"
+							value={(stats as any)?.totalWarehouses || 1}
+							icon={WarehouseIcon}
+							tone="amber"
+						/>
+					</MobileMetricGrid>
+				</MobileSection>
+
+				<MobileSection title="Quick Actions">
+					<MobileQuickActionGrid>
+						<MobileQuickAction
+							label="Admin Console"
+							description="Operations & staff"
+							icon={UsersIcon}
+							tone="blue"
+							href="/admin"
+						/>
+						<MobileQuickAction
+							label="Finance"
+							description="P&L & ledgers"
+							icon={BanknoteIcon}
+							tone="emerald"
+							href="/finance"
+						/>
+						<MobileQuickAction
+							label="Warehouse"
+							description="Inventory & stock"
+							icon={WarehouseIcon}
+							tone="amber"
+							href="/dashboard/warehouse"
+						/>
+						<MobileQuickAction
+							label="Settings"
+							description="System preferences"
+							icon={ChartLineIcon}
+							tone="purple"
+							href="/settings"
+						/>
+					</MobileQuickActionGrid>
+				</MobileSection>
+
+				<MobileCollapsibleSection
+					title="Recent Notifications"
+					badge={(stats as any)?.notifications?.length || 0}
+				>
+					<MobileCompactList emptyText="No recent activity">
+						{((stats as any)?.notifications || []).slice(0, 5).map((n: any, i: number) => (
+							<MobileListRow
+								key={n.id || i}
+								title={n.title}
+								subtitle={n.message}
+								icon={ActivityIcon}
+							/>
+						))}
+					</MobileCompactList>
+				</MobileCollapsibleSection>
+			</div>
+
+			{/* Desktop Layout (Preserved Intact) */}
+			<div className="hidden md:grid md:gap-6">
 			<div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
 				<div className="flex flex-col gap-1">
 					<h1 className="font-bold text-foreground text-xl tracking-tight sm:text-2xl">
@@ -451,6 +560,7 @@ export default function ExecutiveDashboard() {
 					</CardContent>
 				</Card>
 			</motion.div>
+			</div>
 		</PageTransition>
 	);
 }

@@ -40,6 +40,17 @@ import {
 	StaggerItem,
 	StaggerList,
 } from "@/lib/animations";
+import {
+	MobileCollapsibleSection,
+	MobileCompactList,
+	MobileHeader,
+	MobileListRow,
+	MobileMetricGrid,
+	MobileMetricTile,
+	MobileQuickAction,
+	MobileQuickActionGrid,
+	MobileSection,
+} from "@/components/shared/mobile-dashboard";
 import { useTRPC } from "@/lib/trpc/client";
 
 export default function ProcurementDashboardOverview() {
@@ -125,7 +136,129 @@ export default function ProcurementDashboardOverview() {
 	];
 
 	return (
-		<PageTransition className="space-y-6 p-4 sm:p-6">
+		<PageTransition className="space-y-6 p-2 sm:p-6">
+			{/* Mobile-First Dedicated Layout */}
+			<div className="space-y-4 md:hidden">
+				<MobileHeader
+					title="Procurement"
+					subtitle="Purchase orders, suppliers & receiving"
+					icon={TruckIcon}
+					badge="Live"
+					actions={
+						<Button size="sm" className="h-9 px-2.5 text-xs" asChild>
+							<Link href="/procurement/purchase-orders">
+								<PlusIcon className="mr-1 h-4 w-4" /> PO
+							</Link>
+						</Button>
+					}
+				/>
+
+				<MobileSection title="Procurement Metrics">
+					<MobileMetricGrid cols={2}>
+						<MobileMetricTile
+							label="Total Spend"
+							value={`₹${totalSpend.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
+							icon={TrendingUpIcon}
+							tone="blue"
+							href="/procurement/analytics"
+						/>
+						<MobileMetricTile
+							label="Open POs"
+							value={openPOsCount}
+							subtext={`Received: ${receivedPOsCount}`}
+							icon={TruckIcon}
+							tone="amber"
+							href="/procurement/purchase-orders"
+						/>
+						<MobileMetricTile
+							label="Pending PRs"
+							value={procKpis?.pendingPRs ?? 0}
+							icon={ClipboardListIcon}
+							tone="purple"
+							href="/procurement/requests"
+						/>
+						<MobileMetricTile
+							label="Payables Due"
+							value={`₹${totalOutstandingBalance.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
+							icon={IndianRupeeIcon}
+							tone="rose"
+							href="/procurement/invoices"
+						/>
+					</MobileMetricGrid>
+				</MobileSection>
+
+				<MobileSection title="Quick Actions">
+					<MobileQuickActionGrid>
+						<MobileQuickAction
+							label="Purchase Orders"
+							description="Create & track POs"
+							icon={FileTextIcon}
+							tone="blue"
+							href="/procurement/purchase-orders"
+						/>
+						<MobileQuickAction
+							label="Receiving Dock"
+							description="Incoming shipments"
+							icon={TruckIcon}
+							tone="amber"
+							badge={openPOsCount}
+							href="/procurement/incoming"
+						/>
+						<MobileQuickAction
+							label="Suppliers"
+							description={`${activeSuppliersCount} active`}
+							icon={UsersIcon}
+							tone="emerald"
+							href="/procurement/suppliers"
+						/>
+						<MobileQuickAction
+							label="Invoices"
+							description="3-way matching"
+							icon={ReceiptIndianRupeeIcon}
+							tone="purple"
+							href="/procurement/invoices"
+						/>
+					</MobileQuickActionGrid>
+				</MobileSection>
+
+				<MobileSection
+					title="Low Stock Alerts"
+					actionLabel="Requests"
+					actionHref="/procurement/requests"
+				>
+					<MobileCompactList emptyText="All stock levels healthy">
+						{lowStockItems.slice(0, 5).map((item: any) => (
+							<MobileListRow
+								key={item.id}
+								title={item.product_name || item.name || `Item #${item.id}`}
+								subtitle={`On hand: ${item.qty_on_hand}`}
+								rightPrimary="Reorder"
+								href="/procurement/requests"
+							/>
+						))}
+					</MobileCompactList>
+				</MobileSection>
+
+				<MobileCollapsibleSection
+					title="Recent Purchase Orders"
+					badge={pos?.length || 0}
+				>
+					<MobileCompactList emptyText="No purchase orders found">
+						{(pos || []).slice(0, 5).map((po: any) => (
+							<MobileListRow
+								key={po.id}
+								title={po.po_number || `PO #${po.id}`}
+								subtitle={`${po.supplier_name || "Supplier"} • ${po.status}`}
+								rightPrimary={`₹${Number(po.total_amount || 0).toLocaleString()}`}
+								href="/procurement/purchase-orders"
+							/>
+						))}
+					</MobileCompactList>
+				</MobileCollapsibleSection>
+			</div>
+
+			{/* Desktop Layout (Preserved Intact) */}
+			<div className="hidden md:block md:space-y-6">
 			{/* Top Header Card */}
 			<div className="relative overflow-hidden rounded-2xl border border-border/60 bg-card/80 p-6 shadow-xs backdrop-blur-md transition-all">
 				<div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
@@ -403,6 +536,7 @@ export default function ProcurementDashboardOverview() {
 						</CardContent>
 					</Card>
 				</div>
+			</div>
 			</div>
 		</PageTransition>
 	);

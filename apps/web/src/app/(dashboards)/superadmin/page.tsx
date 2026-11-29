@@ -26,6 +26,17 @@ import {
 	StaggerItem,
 	StaggerList,
 } from "@/lib/animations";
+import {
+	MobileCollapsibleSection,
+	MobileCompactList,
+	MobileHeader,
+	MobileListRow,
+	MobileMetricGrid,
+	MobileMetricTile,
+	MobileQuickAction,
+	MobileQuickActionGrid,
+	MobileSection,
+} from "@/components/shared/mobile-dashboard";
 import { useTRPC } from "@/lib/trpc/client";
 import { formatCurrency } from "@/lib/utils";
 
@@ -38,6 +49,109 @@ export default function SuperAdminDashboard() {
 
 	return (
 		<PageTransition className="container grid min-w-0 flex-1 items-start gap-4 sm:gap-6">
+			{/* Mobile-First Dedicated Layout */}
+			<div className="space-y-4 md:hidden">
+				<MobileHeader
+					title={t("dashboard")}
+					subtitle={t("dashboardSub")}
+					icon={ShieldIcon}
+					actions={
+						<Button size="icon" variant="outline" className="h-9 w-9" asChild>
+							<Link href="/superadmin/settings" aria-label="Security">
+								<ShieldIcon className="h-4 w-4" />
+							</Link>
+						</Button>
+					}
+				/>
+
+				<MobileSection title="Platform Overview">
+					<MobileMetricGrid cols={2}>
+						<MobileMetricTile
+							label="Companies"
+							value={stats?.totalCompanies || 0}
+							subtext={`${stats?.activeCompanies || 0} active`}
+							icon={UsersIcon}
+							tone="blue"
+							href="/superadmin/companies"
+						/>
+						<MobileMetricTile
+							label="Active Users"
+							value={(stats as any)?.totalUsers || 0}
+							icon={CheckCircle2Icon}
+							tone="emerald"
+							href="/superadmin/users"
+						/>
+						<MobileMetricTile
+							label="Total Revenue"
+							value={formatCurrency((stats as any)?.totalRevenue || 0, locale)}
+							icon={BanknoteIcon}
+							tone="amber"
+							href="/superadmin/billing"
+						/>
+						<MobileMetricTile
+							label="System Health"
+							value="99.9%"
+							icon={ChartLineIcon}
+							tone="purple"
+							href="/superadmin/activity-log"
+						/>
+					</MobileMetricGrid>
+				</MobileSection>
+
+				<MobileSection title="Quick Actions">
+					<MobileQuickActionGrid>
+						<MobileQuickAction
+							label="Companies"
+							description="Tenants & plans"
+							icon={UsersIcon}
+							tone="blue"
+							href="/superadmin/companies"
+						/>
+						<MobileQuickAction
+							label="Users"
+							description="Access & roles"
+							icon={ShieldIcon}
+							tone="purple"
+							href="/superadmin/users"
+						/>
+						<MobileQuickAction
+							label="Billing"
+							description="Invoices & plans"
+							icon={BanknoteIcon}
+							tone="emerald"
+							href="/superadmin/billing"
+						/>
+						<MobileQuickAction
+							label="Activity Logs"
+							description="Audit trail"
+							icon={ActivityIcon}
+							tone="amber"
+							href="/superadmin/activity-log"
+						/>
+					</MobileQuickActionGrid>
+				</MobileSection>
+
+				<MobileSection
+					title="Registered Companies"
+					actionLabel="View All"
+					actionHref="/superadmin/companies"
+				>
+					<MobileCompactList emptyText="No companies found">
+						{(companies || []).slice(0, 5).map((comp: any) => (
+							<MobileListRow
+								key={comp.id}
+								title={comp.name}
+								subtitle={comp.email || comp.plan || "Active"}
+								rightPrimary={comp.status || "ACTIVE"}
+								href="/superadmin/companies"
+							/>
+						))}
+					</MobileCompactList>
+				</MobileSection>
+			</div>
+
+			{/* Desktop Layout (Preserved Intact) */}
+			<div className="hidden md:grid md:gap-6">
 			<div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
 				<div className="flex flex-col gap-1">
 					<h1 className="font-bold text-foreground text-xl tracking-tight sm:text-2xl">
@@ -329,6 +443,7 @@ export default function SuperAdminDashboard() {
 					</CardContent>
 				</Card>
 			</motion.div>
+			</div>
 		</PageTransition>
 	);
 }

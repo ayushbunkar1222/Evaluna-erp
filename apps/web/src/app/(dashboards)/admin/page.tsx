@@ -24,6 +24,17 @@ import {
 	StaggerItem,
 	StaggerList,
 } from "@/lib/animations";
+import {
+	MobileCollapsibleSection,
+	MobileCompactList,
+	MobileHeader,
+	MobileListRow,
+	MobileMetricGrid,
+	MobileMetricTile,
+	MobileQuickAction,
+	MobileQuickActionGrid,
+	MobileSection,
+} from "@/components/shared/mobile-dashboard";
 import { useTRPC } from "@/lib/trpc/client";
 import { formatCurrency } from "@/lib/utils";
 
@@ -63,6 +74,189 @@ export default function AdminDashboard() {
 
 	return (
 		<PageTransition className="container grid min-w-0 flex-1 items-start gap-4 sm:gap-6">
+			{/* Mobile-First Dedicated Layout */}
+			<div className="space-y-4 md:hidden">
+				<MobileHeader
+					title="Admin Console"
+					subtitle="Company, staff & system control"
+					icon={UsersIcon}
+					actions={
+						<Button size="icon" variant="outline" className="h-9 w-9" asChild>
+							<Link href="/admin/settings" aria-label="Settings">
+								<CalendarCheckIcon className="h-4 w-4" />
+							</Link>
+						</Button>
+					}
+				/>
+
+				{(statsError || employeesError || suppliersError || customersError) && (
+					<div className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive text-xs">
+						Some dashboard data failed to load.
+					</div>
+				)}
+
+				<MobileSection title="Overview">
+					<MobileMetricGrid cols={2}>
+						<MobileMetricTile
+							label="Monthly Revenue"
+							value={formatCurrency(stats?.monthlyRevenue || 0, locale)}
+							icon={BanknoteIcon}
+							tone="amber"
+							href="/admin/finance"
+						/>
+						<MobileMetricTile
+							label="Employees"
+							value={stats?.totalEmployees || 0}
+							subtext="Active staff"
+							icon={UsersIcon}
+							tone="blue"
+							href="/admin/employees"
+						/>
+						<MobileMetricTile
+							label="Customers"
+							value={stats?.totalCustomers || 0}
+							icon={UsersIcon}
+							tone="purple"
+							href="/admin/customers"
+						/>
+						<MobileMetricTile
+							label="Suppliers"
+							value={stats?.totalSuppliers || 0}
+							icon={BanknoteIcon}
+							tone="emerald"
+							href="/admin/suppliers"
+						/>
+					</MobileMetricGrid>
+				</MobileSection>
+
+				<MobileSection title="Quick Actions">
+					<MobileQuickActionGrid>
+						<MobileQuickAction
+							label="Employees"
+							description="Manage staff & roles"
+							icon={UsersIcon}
+							tone="blue"
+							href="/admin/employees"
+						/>
+						<MobileQuickAction
+							label="Customers"
+							description="Accounts & credit"
+							icon={UsersIcon}
+							tone="purple"
+							href="/admin/customers"
+						/>
+						<MobileQuickAction
+							label="Branches"
+							description={`${stats?.totalBranches || 0} branches`}
+							icon={CalendarCheckIcon}
+							tone="cyan"
+							href="/admin/branches"
+						/>
+						<MobileQuickAction
+							label="Companies"
+							description={`${stats?.totalCompanies || 0} companies`}
+							icon={ChartLineIcon}
+							tone="amber"
+							href="/admin/companies"
+						/>
+					</MobileQuickActionGrid>
+				</MobileSection>
+
+				<MobileSection
+					title="Recent Employees"
+					actionLabel="View All"
+					actionHref="/admin/employees"
+				>
+					<MobileCompactList emptyText="No employees found">
+						{(Array.isArray(employees) ? employees : [])
+							.slice(0, 4)
+							.map((emp: any) => (
+								<MobileListRow
+									key={emp.id}
+									title={emp.name}
+									subtitle={emp.role || "Staff"}
+									rightPrimary={emp.status}
+									href="/admin/employees"
+								/>
+							))}
+					</MobileCompactList>
+				</MobileSection>
+
+				<MobileCollapsibleSection
+					title="Suppliers & Customers"
+					badge={(suppliers?.length || 0) + (customers?.length || 0)}
+				>
+					<div className="space-y-3">
+						<div>
+							<p className="mb-1.5 font-semibold text-muted-foreground text-[11px] uppercase">
+								Top Suppliers
+							</p>
+							<MobileCompactList emptyText="No suppliers found">
+								{(Array.isArray(suppliers) ? suppliers : [])
+									.slice(0, 3)
+									.map((sup: any) => (
+										<MobileListRow
+											key={sup.id}
+											title={sup.name}
+											subtitle={sup.email || "N/A"}
+											rightPrimary={formatCurrency(
+												Number(sup.outstanding_balance || 0),
+												locale,
+											)}
+											href="/admin/suppliers"
+										/>
+									))}
+							</MobileCompactList>
+						</div>
+						<div>
+							<p className="mb-1.5 font-semibold text-muted-foreground text-[11px] uppercase">
+								Top Customers
+							</p>
+							<MobileCompactList emptyText="No customers found">
+								{(Array.isArray(customers) ? customers : [])
+									.slice(0, 3)
+									.map((cust: any) => (
+										<MobileListRow
+											key={cust.id}
+											title={cust.name}
+											subtitle={cust.email || "N/A"}
+											rightPrimary={formatCurrency(
+												Number(cust.credit_used || 0),
+												locale,
+											)}
+											rightSecondary={`/ ${formatCurrency(Number(cust.credit_limit || 0), locale)}`}
+											href="/admin/customers"
+										/>
+									))}
+							</MobileCompactList>
+						</div>
+					</div>
+				</MobileCollapsibleSection>
+
+				<MobileCollapsibleSection
+					title="Recent Activity"
+					badge={(stats as any)?.recentActivities?.length || 0}
+				>
+					<MobileCompactList emptyText="No recent activity found">
+						{(Array.isArray((stats as any)?.recentActivities)
+							? (stats as any).recentActivities
+							: []
+						)
+							.slice(0, 5)
+							.map((act: any) => (
+								<MobileListRow
+									key={act.id}
+									title={act.description}
+									subtitle={act.timestamp}
+									icon={ActivityIcon}
+								/>
+							))}
+					</MobileCompactList>
+				</MobileCollapsibleSection>
+			</div>
+
+			{/* Desktop Layout (Preserved Intact) */}
+			<div className="hidden md:grid md:gap-6">
 			<div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
 				<div className="flex flex-col gap-1">
 					<h1 className="font-bold text-foreground text-xl tracking-tight sm:text-2xl">
@@ -472,6 +666,7 @@ export default function AdminDashboard() {
 					</CardContent>
 				</Card>
 			</motion.div>
+			</div>
 		</PageTransition>
 	);
 }

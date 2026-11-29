@@ -39,6 +39,15 @@ import {
 import Link from "next/link";
 import React, { useState } from "react";
 import { toast } from "sonner";
+import {
+	MobileCollapsibleSection,
+	MobileHeader,
+	MobileMetricGrid,
+	MobileMetricTile,
+	MobileQuickAction,
+	MobileQuickActionGrid,
+	MobileSection,
+} from "@/components/shared/mobile-dashboard";
 import { useTRPC } from "@/lib/trpc/client";
 
 export default function MarketingOverviewPage() {
@@ -71,6 +80,117 @@ export default function MarketingOverviewPage() {
 
 	return (
 		<div className="space-y-6 max-w-7xl mx-auto">
+			{/* Mobile-First Dedicated Layout */}
+			<div className="space-y-4 md:hidden">
+				<MobileHeader
+					title="Marketing"
+					subtitle="Instagram reach, posts & leads"
+					icon={Sparkles}
+					badge="Live"
+					actions={
+						<Button
+							variant="outline"
+							size="icon"
+							onClick={handleSync}
+							disabled={syncMutation.isPending}
+							className="h-9 w-9"
+							aria-label="Sync"
+						>
+							<RefreshCw
+								className={`h-4 w-4 ${syncMutation.isPending ? "animate-spin" : ""}`}
+							/>
+						</Button>
+					}
+				/>
+
+				<MobileSection title="Audience & Reach">
+					<MobileMetricGrid cols={2}>
+						<MobileMetricTile
+							label="Followers"
+							value={(metrics?.followers ?? 0).toLocaleString()}
+							icon={Users}
+							tone="blue"
+							href="/marketing/analytics/audience"
+						/>
+						<MobileMetricTile
+							label="Reach"
+							value={(metrics?.reach ?? 0).toLocaleString()}
+							icon={Eye}
+							tone="emerald"
+							href="/marketing/analytics/reach"
+						/>
+						<MobileMetricTile
+							label="Engagement"
+							value={`${metrics?.engagementRate ?? 0}%`}
+							icon={Heart}
+							tone="rose"
+							href="/marketing/analytics/posts"
+						/>
+						<MobileMetricTile
+							label="Scheduled"
+							value={metrics?.scheduledPosts ?? 0}
+							icon={Calendar}
+							tone="purple"
+							href="/marketing/planner"
+						/>
+					</MobileMetricGrid>
+				</MobileSection>
+
+				<MobileSection title="Quick Actions">
+					<MobileQuickActionGrid>
+						<MobileQuickAction
+							label="Create Post"
+							description="Publish or schedule"
+							icon={PenSquare}
+							tone="blue"
+							href="/marketing/create"
+						/>
+						<MobileQuickAction
+							label="Planner"
+							description="Content calendar"
+							icon={Calendar}
+							tone="purple"
+							href="/marketing/planner"
+						/>
+						<MobileQuickAction
+							label="Comments"
+							description="Leads & replies"
+							icon={MessageCircle}
+							tone="emerald"
+							href="/marketing/comments"
+						/>
+						<MobileQuickAction
+							label="Campaigns"
+							description="Active promos"
+							icon={TrendingUp}
+							tone="amber"
+							href="/marketing/campaigns"
+						/>
+					</MobileQuickActionGrid>
+				</MobileSection>
+
+				<MobileCollapsibleSection title="More Tools">
+					<MobileQuickActionGrid>
+						<MobileQuickAction
+							label="Analytics"
+							description="Full insights"
+							icon={BarChart2}
+							tone="cyan"
+							href="/marketing/analytics"
+						/>
+						<MobileQuickAction
+							label="AI Assistant"
+							description="Captions & ideas"
+							icon={Sparkles}
+							tone="amber"
+							href="/marketing/ai-assistant"
+						/>
+					</MobileQuickActionGrid>
+				</MobileCollapsibleSection>
+			</div>
+
+			{/* Desktop Layout (Preserved Intact) */}
+			<div className="hidden md:block md:space-y-6">
 			{/* Top Bar: Title & Filter Controls */}
 			<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 				<div>
@@ -828,6 +948,7 @@ export default function MarketingOverviewPage() {
 					</div>
 					<ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors" />
 				</Link>
+			</div>
 			</div>
 		</div>
 	);

@@ -37,6 +37,17 @@ import {
 import Link from "next/link";
 import { useLocale } from "next-intl";
 import { motion, PageTransition } from "@/lib/animations";
+import {
+	MobileCollapsibleSection,
+	MobileCompactList,
+	MobileHeader,
+	MobileListRow,
+	MobileMetricGrid,
+	MobileMetricTile,
+	MobileQuickAction,
+	MobileQuickActionGrid,
+	MobileSection,
+} from "@/components/shared/mobile-dashboard";
 import { useTRPC } from "@/lib/trpc/client";
 import { formatCurrency } from "@/lib/utils";
 
@@ -64,7 +75,151 @@ export default function DriverDashboard() {
 	const activeDispatch = (dispatches as any[]).find((d: any) => d.status === "DISPATCHED") || (dispatches as any[])[0];
 
 	return (
-		<PageTransition className="container max-w-6xl mx-auto space-y-6 p-4 sm:p-6">
+		<PageTransition className="container max-w-6xl mx-auto space-y-6 p-2 sm:p-6">
+			{/* Mobile-First Dedicated Layout */}
+			<div className="space-y-4 md:hidden">
+				<MobileHeader
+					title="Driver Console"
+					subtitle="Route deliveries, handovers & van stock"
+					icon={Truck}
+					badge={activeDispatch ? "On Trip" : "Ready"}
+					actions={
+						<>
+							<Button
+								variant="outline"
+								size="icon"
+								onClick={() => refetch()}
+								className="h-9 w-9"
+								aria-label="Refresh"
+							>
+								<RefreshCwIcon className="h-4 w-4" />
+							</Button>
+							<Button
+								size="sm"
+								className="h-9 bg-blue-600 px-2.5 text-white text-xs hover:bg-blue-700"
+								asChild
+							>
+								<Link href="/driver/delivery">
+									<FileText className="mr-1 h-4 w-4" /> Deliver
+								</Link>
+							</Button>
+						</>
+					}
+				/>
+
+				<MobileSection title="Today's Delivery Status">
+					<MobileMetricGrid cols={2}>
+						<MobileMetricTile
+							label="Assigned"
+							value={assignedOrders}
+							subtext="Total stops"
+							icon={Package}
+							tone="blue"
+							href="/driver/delivery"
+						/>
+						<MobileMetricTile
+							label="Pending"
+							value={pendingOrders}
+							subtext="Remaining"
+							icon={ClockIcon}
+							tone="amber"
+							href="/driver/delivery"
+						/>
+						<MobileMetricTile
+							label="Delivered"
+							value={deliveredOrders}
+							subtext="Completed"
+							icon={CheckCircle2}
+							tone="emerald"
+							href="/driver/history"
+						/>
+						<MobileMetricTile
+							label="Collected"
+							value={formatCurrency(
+								(dashboard as any)?.cashCollected || 0,
+								locale,
+							)}
+							subtext="Cash + UPI"
+							icon={ShieldCheck}
+							tone="purple"
+							href="/driver/history"
+						/>
+					</MobileMetricGrid>
+				</MobileSection>
+
+				<MobileSection title="Quick Actions">
+					<MobileQuickActionGrid>
+						<MobileQuickAction
+							label="Live Delivery"
+							description="Handover & billing"
+							icon={FileText}
+							tone="blue"
+							badge={pendingOrders}
+							href="/driver/delivery"
+						/>
+						<MobileQuickAction
+							label="Van Stock"
+							description="Buffer & returns"
+							icon={PackageCheck}
+							tone="emerald"
+							href="/driver/van-stock"
+						/>
+						<MobileQuickAction
+							label="Route Map"
+							description="Stops & navigation"
+							icon={MapPin}
+							tone="amber"
+							href="/driver/route"
+						/>
+						<MobileQuickAction
+							label="Scanner"
+							description="Scan parcel QR"
+							icon={PackageIcon}
+							tone="purple"
+							href="/driver/scanner"
+						/>
+					</MobileQuickActionGrid>
+				</MobileSection>
+
+				<MobileSection
+					title="Recent Notifications"
+					actionLabel="Support"
+					actionHref="/driver/support"
+				>
+					<MobileCompactList emptyText="No dispatch notifications">
+						{(dashboard?.notifications || []).slice(0, 4).map((notif: any, i: number) => (
+							<MobileListRow
+								key={i}
+								title={notif.message}
+								rightSecondary={notif.time}
+								icon={ActivityIcon}
+							/>
+						))}
+					</MobileCompactList>
+				</MobileSection>
+
+				<MobileCollapsibleSection title="Vehicle & History">
+					<MobileQuickActionGrid>
+						<MobileQuickAction
+							label="Delivery History"
+							description="Past trips & bills"
+							icon={History}
+							tone="cyan"
+							href="/driver/history"
+						/>
+						<MobileQuickAction
+							label="Vehicle Info"
+							description="Fuel & health"
+							icon={Truck}
+							tone="blue"
+							href="/driver/vehicle"
+						/>
+					</MobileQuickActionGrid>
+				</MobileCollapsibleSection>
+			</div>
+
+			{/* Desktop Layout (Preserved Intact) */}
+			<div className="hidden md:block md:space-y-6">
 			{/* Header Banner */}
 			<div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 p-6 rounded-2xl text-white shadow-lg">
 				<div className="space-y-1">
@@ -850,6 +1005,7 @@ export default function DriverDashboard() {
 						</div>
 					</Card>
 				</motion.div>
+			</div>
 			</div>
 		</PageTransition>
 	);

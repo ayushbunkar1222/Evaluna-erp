@@ -25,6 +25,17 @@ import {
 import Link from "next/link";
 import { useLocale } from "next-intl";
 import { PageTransition } from "@/lib/animations";
+import {
+	MobileCollapsibleSection,
+	MobileCompactList,
+	MobileHeader,
+	MobileListRow,
+	MobileMetricGrid,
+	MobileMetricTile,
+	MobileQuickAction,
+	MobileQuickActionGrid,
+	MobileSection,
+} from "@/components/shared/mobile-dashboard";
 import { useTRPC } from "@/lib/trpc/client";
 import { formatCurrency } from "@/lib/utils";
 
@@ -70,6 +81,106 @@ export default function RouteManagerDashboard() {
 
 	return (
 		<PageTransition className="container grid min-w-0 flex-1 items-start gap-4 sm:gap-6">
+			{/* Mobile-First Dedicated Layout */}
+			<div className="space-y-4 md:hidden">
+				<MobileHeader
+					title="Route Manager"
+					subtitle="Trips, routes & deviation alerts"
+					icon={MapPinIcon}
+					actions={
+						<Button size="sm" className="h-9 px-2.5 text-xs" asChild>
+							<Link href="/route-manager/trips">Trips</Link>
+						</Button>
+					}
+				/>
+
+				<MobileSection title="Trip Metrics">
+					<MobileMetricGrid cols={2}>
+						<MobileMetricTile
+							label="Total Trips"
+							value={totalTrips}
+							icon={TruckIcon}
+							tone="blue"
+							href="/route-manager/trips"
+						/>
+						<MobileMetricTile
+							label="Active Trips"
+							value={activeTrips}
+							icon={ActivityIcon}
+							tone="emerald"
+							href="/route-manager/trips"
+						/>
+						<MobileMetricTile
+							label="Pending Trips"
+							value={pendingTrips}
+							icon={ClockIcon}
+							tone="amber"
+						/>
+						<MobileMetricTile
+							label="Deviations"
+							value={tripsWithDeviation}
+							icon={AlertTriangleIcon}
+							tone="rose"
+							href="/route-manager/deviations"
+						/>
+					</MobileMetricGrid>
+				</MobileSection>
+
+				<MobileSection title="Quick Actions">
+					<MobileQuickActionGrid>
+						<MobileQuickAction
+							label="All Trips"
+							description={`${completedTrips} completed`}
+							icon={MapPinIcon}
+							tone="blue"
+							href="/route-manager/trips"
+						/>
+						<MobileQuickAction
+							label="Deviations"
+							description="Route alerts"
+							icon={AlertTriangleIcon}
+							tone="rose"
+							badge={tripsWithDeviation}
+							href="/route-manager/deviations"
+						/>
+						<MobileQuickAction
+							label="Reports"
+							description="Route analytics"
+							icon={PackageIcon}
+							tone="purple"
+							href="/route-manager/reports"
+						/>
+						<MobileQuickAction
+							label="Live Board"
+							description="Route dashboard"
+							icon={TruckIcon}
+							tone="emerald"
+							href="/route-manager/dashboard"
+						/>
+					</MobileQuickActionGrid>
+				</MobileSection>
+
+				<MobileSection
+					title="Recent Trips"
+					actionLabel="View All"
+					actionHref="/route-manager/trips"
+				>
+					<MobileCompactList emptyText="No recent trips">
+						{(trips || []).slice(0, 5).map((trip: any) => (
+							<MobileListRow
+								key={trip.id}
+								title={trip.route_name || `Trip #${trip.id}`}
+								subtitle={`${trip.driver_name || "Driver"} • ${trip.status}`}
+								rightPrimary={trip.has_deviation ? "⚠️ Deviation" : trip.status}
+								href="/route-manager/trips"
+							/>
+						))}
+					</MobileCompactList>
+				</MobileSection>
+			</div>
+
+			{/* Desktop Layout (Preserved Intact) */}
+			<div className="hidden md:grid md:gap-6">
 			<div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
 				<div className="flex flex-col gap-1">
 					<h1 className="font-bold text-foreground text-xl tracking-tight sm:text-2xl">
@@ -379,6 +490,7 @@ export default function RouteManagerDashboard() {
 					</CardContent>
 				</Card>
 			</motion.div>
+			</div>
 		</PageTransition>
 	);
 }
