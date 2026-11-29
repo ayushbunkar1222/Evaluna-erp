@@ -366,12 +366,12 @@ export default function DriverHistoryPage() {
 					open={!!selectedTrip}
 					onOpenChange={(open) => !open && setSelectedTrip(null)}
 				>
-					<DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto border-border bg-background text-foreground">
+					<DialogContent className="w-[95vw] max-w-[95vw] sm:max-w-[700px] max-h-[90vh] overflow-y-auto overflow-x-hidden p-3 sm:p-6 border-border bg-background text-foreground">
 						<DialogHeader>
-							<DialogTitle className="flex items-center justify-between font-bold text-foreground text-xl">
-								<div className="flex items-center gap-2">
-									<TruckIcon className="h-6 w-6 text-blue-500" />
-									<span>
+							<DialogTitle className="flex items-start justify-between gap-2 pr-6 font-bold text-foreground text-base sm:text-xl leading-snug">
+								<div className="flex items-center gap-2 min-w-0">
+									<TruckIcon className="h-5 w-5 sm:h-6 sm:w-6 text-blue-500 shrink-0" />
+									<span className="break-words">
 										Trip Details & Financial Settlement (
 										{selectedTrip.tripNumber})
 									</span>
@@ -417,31 +417,31 @@ export default function DriverHistoryPage() {
 							</div>
 
 							{/* Financial Ledger Summary Cards */}
-							<div className="grid grid-cols-3 gap-3">
-								<div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-3 text-xs dark:border-emerald-800/60 dark:bg-emerald-950/40">
-									<span className="font-semibold text-[10px] text-emerald-700 uppercase tracking-wider flex items-center gap-1 dark:text-emerald-400">
-										<Banknote className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+							<div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
+								<div className="min-w-0 rounded-xl border border-emerald-200 bg-emerald-50/80 p-2.5 sm:p-3 text-xs dark:border-emerald-800/60 dark:bg-emerald-950/40">
+									<span className="font-semibold text-[10px] text-emerald-700 uppercase tracking-wider flex items-center gap-1 dark:text-emerald-400 truncate">
+										<Banknote className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
 										Cash Collected
 									</span>
-									<p className="mt-1 font-bold font-mono text-emerald-900 text-lg dark:text-emerald-200">
+									<p className="mt-1 font-bold font-mono text-emerald-900 text-base sm:text-lg dark:text-emerald-200 truncate">
 										₹{selectedTrip.totalCashCollected.toFixed(2)}
 									</p>
 								</div>
-								<div className="rounded-xl border border-purple-200 bg-purple-50/80 p-3 text-xs dark:border-purple-800/60 dark:bg-purple-950/40">
-									<span className="font-semibold text-[10px] text-purple-700 uppercase tracking-wider flex items-center gap-1 dark:text-purple-400">
-										<QrCode className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
-										Online / UPI / QR
+								<div className="min-w-0 rounded-xl border border-purple-200 bg-purple-50/80 p-2.5 sm:p-3 text-xs dark:border-purple-800/60 dark:bg-purple-950/40">
+									<span className="font-semibold text-[10px] text-purple-700 uppercase tracking-wider flex items-center gap-1 dark:text-purple-400 truncate">
+										<QrCode className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+										Online / UPI
 									</span>
-									<p className="mt-1 font-bold font-mono text-lg text-purple-900 dark:text-purple-200">
+									<p className="mt-1 font-bold font-mono text-base sm:text-lg text-purple-900 dark:text-purple-200 truncate">
 										₹{selectedTrip.totalOnlineCollected.toFixed(2)}
 									</p>
 								</div>
-								<div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-xs dark:border-amber-800/60 dark:bg-amber-950/40">
-									<span className="font-semibold text-[10px] text-amber-700 uppercase tracking-wider flex items-center gap-1 dark:text-amber-400">
-										<WalletIcon className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+								<div className="col-span-2 sm:col-span-1 min-w-0 rounded-xl border border-amber-200 bg-amber-50/80 p-2.5 sm:p-3 text-xs dark:border-amber-800/60 dark:bg-amber-950/40">
+									<span className="font-semibold text-[10px] text-amber-700 uppercase tracking-wider flex items-center gap-1 dark:text-amber-400 truncate">
+										<WalletIcon className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
 										Total Handover
 									</span>
-									<p className="mt-1 font-bold font-mono text-amber-900 text-lg dark:text-amber-200">
+									<p className="mt-1 font-bold font-mono text-amber-900 text-base sm:text-lg dark:text-amber-200 truncate">
 										₹{selectedTrip.totalCollected.toFixed(2)}
 									</p>
 								</div>
@@ -488,16 +488,18 @@ export default function DriverHistoryPage() {
 								</h4>
 
 								<Tabs defaultValue="bill2" className="w-full space-y-3">
-									<TabsList className="grid grid-cols-2 w-full bg-muted/60 p-1 border border-border/40">
-										<TabsTrigger value="bill1" className="text-xs font-semibold py-1.5 flex items-center gap-1.5 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs">
-											<ShoppingCart className="h-3.5 w-3.5 text-blue-500" />
-											Initial Dispatched Bill (जो मिला था)
-										</TabsTrigger>
-										<TabsTrigger value="bill2" className="text-xs font-semibold py-1.5 flex items-center gap-1.5 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs">
-											<PackageCheck className="h-3.5 w-3.5 text-emerald-500" />
-											Final Doorstep Settled Bill (जो कलेक्ट किया)
-										</TabsTrigger>
-									</TabsList>
+									<div className="w-full overflow-x-auto no-scrollbar">
+										<TabsList className="inline-flex w-max min-w-full flex-nowrap justify-start sm:grid sm:w-full sm:grid-cols-2 bg-muted/60 p-1 border border-border/40">
+											<TabsTrigger value="bill1" className="shrink-0 text-xs font-semibold py-1.5 flex items-center gap-1.5 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs">
+												<ShoppingCart className="h-3.5 w-3.5 text-blue-500" />
+												Initial Dispatched Bill (जो मिला था)
+											</TabsTrigger>
+											<TabsTrigger value="bill2" className="shrink-0 text-xs font-semibold py-1.5 flex items-center gap-1.5 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs">
+												<PackageCheck className="h-3.5 w-3.5 text-emerald-500" />
+												Final Doorstep Settled Bill (जो कलेक्ट किया)
+											</TabsTrigger>
+										</TabsList>
+									</div>
 
 									{/* BILL 1: INITIAL DISPATCHED ITEMS */}
 									<TabsContent value="bill1">
@@ -621,7 +623,7 @@ export default function DriverHistoryPage() {
 														<div key={st.stopId} className="rounded-lg border border-border bg-card overflow-hidden space-y-0 shadow-2xs">
 															{/* Stop Summary Header */}
 															<div className="flex flex-wrap items-center justify-between gap-2 bg-muted/40 p-2.5 border-b border-border text-xs">
-																<div className="flex items-center gap-2">
+																<div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
 																	<span className="font-bold font-mono bg-emerald-600 text-white px-2 py-0.5 rounded text-[11px]">
 																		#{sIdx + 1}
 																	</span>
@@ -635,7 +637,7 @@ export default function DriverHistoryPage() {
 																	</div>
 																</div>
 
-																<div className="flex items-center gap-2">
+																<div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
 																	{st.cashCollected > 0 && (
 																		<span className="font-mono font-bold text-emerald-700 bg-emerald-100/90 dark:text-emerald-300 dark:bg-emerald-950/70 px-2 py-0.5 rounded text-[11px] flex items-center gap-1">
 																			<Banknote className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
@@ -680,7 +682,8 @@ export default function DriverHistoryPage() {
 															</div>
 
 															{/* Itemized Products Table */}
-															<Table className="w-full text-xs">
+															<div className="w-full overflow-x-auto">
+															<Table className="w-full min-w-[420px] text-xs">
 																<TableHeader className="bg-muted/30">
 																	<TableRow className="border-border">
 																		<TableHead className="font-semibold text-foreground">Delivered Product Name</TableHead>
@@ -804,6 +807,7 @@ export default function DriverHistoryPage() {
 																	)}
 																</TableBody>
 															</Table>
+															</div>
 														</div>
 													);
 												})

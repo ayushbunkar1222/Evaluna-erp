@@ -1229,31 +1229,33 @@ export function DeliveryManagementDashboard({
 				onValueChange={setActiveTab}
 				className="space-y-4"
 			>
-				<TabsList>
-					<TabsTrigger value="overview">{t("overviewTab")}</TabsTrigger>
-					<TabsTrigger value="routes">
-						Saved Routes ({realRoutes.length})
-					</TabsTrigger>
-					<TabsTrigger value="dispatch">
-						{t("dispatchBoard")} ({dispatchBoardCount})
-					</TabsTrigger>
-					<TabsTrigger value="trips">
-						Delivery Trips ({trips.length})
-					</TabsTrigger>
-					<TabsTrigger value="tracking">{t("trackingTab")}</TabsTrigger>
-					<TabsTrigger value="vehicles">{t("vehiclesTab")}</TabsTrigger>
-				</TabsList>
+				<div className="w-full max-w-full overflow-x-auto no-scrollbar pb-1">
+					<TabsList className="inline-flex w-max min-w-full flex-nowrap justify-start sm:w-auto">
+						<TabsTrigger value="overview" className="shrink-0">{t("overviewTab")}</TabsTrigger>
+						<TabsTrigger value="routes" className="shrink-0">
+							Saved Routes ({realRoutes.length})
+						</TabsTrigger>
+						<TabsTrigger value="dispatch" className="shrink-0">
+							{t("dispatchBoard")} ({dispatchBoardCount})
+						</TabsTrigger>
+						<TabsTrigger value="trips" className="shrink-0">
+							Delivery Trips ({trips.length})
+						</TabsTrigger>
+						<TabsTrigger value="tracking" className="shrink-0">{t("trackingTab")}</TabsTrigger>
+						<TabsTrigger value="vehicles" className="shrink-0">{t("vehiclesTab")}</TabsTrigger>
+					</TabsList>
+				</div>
 
-				<TabsContent value="overview" className="space-y-6">
-					<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+				<TabsContent value="overview" className="space-y-4 sm:space-y-6">
+					<div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
 						<Card>
-							<CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-								<CardTitle className="font-medium text-sm">
+							<CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 pb-1 sm:p-6 sm:pb-2">
+								<CardTitle className="font-medium text-xs sm:text-sm">
 									{t("activeTripsCard")}
 								</CardTitle>
 							</CardHeader>
-							<CardContent>
-								<div className="font-bold text-2xl">
+							<CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
+								<div className="font-bold text-lg sm:text-2xl">
 									{
 										trips.filter(
 											(t: any) =>
@@ -1264,35 +1266,35 @@ export function DeliveryManagementDashboard({
 							</CardContent>
 						</Card>
 						<Card>
-							<CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-								<CardTitle className="font-medium text-sm">
+							<CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 pb-1 sm:p-6 sm:pb-2">
+								<CardTitle className="font-medium text-xs sm:text-sm">
 									Saved Delivery Routes
 								</CardTitle>
 							</CardHeader>
-							<CardContent>
-								<div className="font-bold text-2xl text-blue-600 dark:text-blue-400">
+							<CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
+								<div className="font-bold text-lg sm:text-2xl text-blue-600 dark:text-blue-400">
 									{realRoutes.length}
 								</div>
 							</CardContent>
 						</Card>
 						<Card>
-							<CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-								<CardTitle className="font-medium text-sm">
+							<CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 pb-1 sm:p-6 sm:pb-2">
+								<CardTitle className="font-medium text-xs sm:text-sm">
 									{t("availableVehiclesCard")}
 								</CardTitle>
 							</CardHeader>
-							<CardContent>
-								<div className="font-bold text-2xl">{vehicles.length}</div>
+							<CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
+								<div className="font-bold text-lg sm:text-2xl">{vehicles.length}</div>
 							</CardContent>
 						</Card>
 						<Card>
-							<CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-								<CardTitle className="font-medium text-sm">
+							<CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 pb-1 sm:p-6 sm:pb-2">
+								<CardTitle className="font-medium text-xs sm:text-sm">
 									{t("pendingSettlementsCard")}
 								</CardTitle>
 							</CardHeader>
-							<CardContent>
-								<div className="font-bold text-2xl">
+							<CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
+								<div className="font-bold text-lg sm:text-2xl">
 									{
 										driverCollections.filter((c: any) => c.status === "pending")
 											.length

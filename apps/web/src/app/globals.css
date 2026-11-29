@@ -367,13 +367,21 @@ html.dark input[type="time"]::-webkit-calendar-picker-indicator {
 	/* Responsive container with proper padding */
 	.container {
 		width: 100%;
+		max-width: 100%;
+		min-width: 0;
 		margin: 0 auto;
-		padding: 0 1rem;
+		padding: 0;
+	}
+
+	.container > * {
+		min-width: 0;
+		max-width: 100%;
 	}
 
 	@media (min-width: 640px) {
 		.container {
 			max-width: 640px;
+			padding: 0 1rem;
 		}
 	}
 

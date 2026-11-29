@@ -30,11 +30,11 @@ export function MobileHeader({
 	return (
 		<div
 			className={cn(
-				"flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-card/90 px-3 py-2.5 shadow-2xs",
+				"flex w-full min-w-0 max-w-full items-center justify-between gap-2 overflow-hidden rounded-xl border border-border/60 bg-card/90 px-2.5 py-2.5 shadow-2xs",
 				className,
 			)}
 		>
-			<div className="flex min-w-0 items-center gap-2.5">
+			<div className="flex min-w-0 flex-1 items-center gap-2">
 				{Icon && (
 					<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
 						<Icon className="h-4 w-4" />
@@ -86,7 +86,7 @@ export function MobileSection({
 	className?: string;
 }) {
 	return (
-		<section className={cn("space-y-2", className)}>
+		<section className={cn("w-full min-w-0 max-w-full space-y-2", className)}>
 			<div className="flex items-center justify-between px-0.5">
 				<h2 className="font-semibold text-muted-foreground text-xs uppercase tracking-wider">
 					{title}
@@ -129,7 +129,7 @@ export function MobileMetricGrid({
 	return (
 		<div
 			className={cn(
-				"grid gap-2",
+				"grid w-full min-w-0 max-w-full gap-2",
 				cols === 3 ? "grid-cols-3" : "grid-cols-2",
 				className,
 			)}
@@ -225,7 +225,9 @@ export function MobileQuickActionGrid({
 	className?: string;
 }) {
 	return (
-		<div className={cn("grid grid-cols-2 gap-2", className)}>{children}</div>
+		<div className={cn("grid w-full min-w-0 max-w-full grid-cols-2 gap-2", className)}>
+			{children}
+		</div>
 	);
 }
 
@@ -315,7 +317,7 @@ export function MobileCompactList({
 	return (
 		<div
 			className={cn(
-				"divide-y divide-border/50 overflow-hidden rounded-xl border border-border/60 bg-card/90 shadow-2xs",
+				"w-full min-w-0 max-w-full divide-y divide-border/50 overflow-hidden rounded-xl border border-border/60 bg-card/90 shadow-2xs",
 				className,
 			)}
 		>
