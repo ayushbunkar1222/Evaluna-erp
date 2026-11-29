@@ -570,11 +570,9 @@ export const ordersRouter = router({
 					? undefined
 					: eq(orders.user_uid, ctx.user?.id);
 
-			const startOfToday = new Date();
-			startOfToday.setHours(0, 0, 0, 0);
-
-			const endOfToday = new Date();
-			endOfToday.setHours(23, 59, 59, 999);
+			const todayIstStr = new Date().toLocaleDateString("en-CA", {
+				timeZone: "Asia/Kolkata",
+			});
 
 			// Fetch individual staff monthly sales target if available
 			let dailyGoal = 50000;
@@ -606,14 +604,14 @@ export const ordersRouter = router({
 					.where(
 						and(
 							baseScope,
-							gte(orders.created_at, startOfToday),
-							lte(orders.created_at, endOfToday),
+							ne(orders.status, "cancelled"),
+							sql`(((${orders.created_at} AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Kolkata')::date = ${todayIstStr}::date)`,
 						),
 					),
 				db.query.orders.findMany({
 					where: baseScope,
-					orderBy: [desc(orders.created_at)],
-					limit: 5,
+					orderBy: [desc(orders.created_at), desc(orders.id)],
+					limit: 30,
 					columns: {
 						id: true,
 						total_amount: true,

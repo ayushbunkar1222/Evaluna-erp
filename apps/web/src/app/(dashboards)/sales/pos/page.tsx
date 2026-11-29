@@ -666,6 +666,7 @@ function POSContent() {
 			// Minimal background invalidation only for orders & cashbook (no full catalog refetch)
 			setTimeout(() => {
 				utils.orders.list.invalidate();
+				utils.orders.getDashboardSummary.invalidate();
 				utils.cashbook.getLedger.invalidate();
 				utils.cashbook.getDailySummary.invalidate();
 			}, 50);

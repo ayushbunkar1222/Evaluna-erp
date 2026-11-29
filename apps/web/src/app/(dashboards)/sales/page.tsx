@@ -243,12 +243,13 @@ export default function SalesDashboard() {
 							</Button>
 						</CardHeader>
 						<CardContent className="pt-1 sm:pt-2">
-							<div className="flex flex-col gap-3 sm:gap-4">
+							<div className="flex max-h-[360px] flex-col gap-3 overflow-y-auto pr-1 sm:gap-4">
 								{recentOrders.length > 0 ? (
 									recentOrders.map((order) => (
-										<div
+										<Link
 											key={order.id}
-											className="flex items-center justify-between border-border/50 border-b pb-1.5 last:border-0 last:pb-0 sm:pb-2"
+											href={`/sales/orders/${order.id}`}
+											className="flex items-center justify-between rounded-md border-border/50 border-b px-1 pb-1.5 transition-colors hover:bg-muted/40 last:border-0 last:pb-0 sm:pb-2"
 										>
 											<div>
 												<p className="font-medium text-xs sm:text-sm">
@@ -266,7 +267,7 @@ export default function SalesDashboard() {
 													{order.status}
 												</p>
 											</div>
-										</div>
+										</Link>
 									))
 								) : (
 									<div className="flex h-[120px] items-center justify-center text-muted-foreground text-xs sm:h-[150px] sm:text-sm">
