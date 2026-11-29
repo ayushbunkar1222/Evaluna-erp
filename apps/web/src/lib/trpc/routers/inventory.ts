@@ -160,9 +160,15 @@ export const inventoryRouter = router({
 				.limit(limit || 1000)
 				.offset(offset || 0);
 
-			// Fetch active daily discount offers for today
+			// Fetch active daily discount offers for today (lean column select)
 			const activeDiscounts = await db
-				.select()
+				.select({
+					product_id: dailyProductDiscounts.product_id,
+					is_active: dailyProductDiscounts.is_active,
+					discounted_price: dailyProductDiscounts.discounted_price,
+					reason: dailyProductDiscounts.reason,
+					discount_percent: dailyProductDiscounts.discount_percent,
+				})
 				.from(dailyProductDiscounts)
 				.where(
 					and(
@@ -193,7 +199,16 @@ export const inventoryRouter = router({
 			if (productIds.length > 0) {
 				try {
 					activeSlabs = await db
-						.select()
+						.select({
+							id: productSlabPricing.id,
+							product_id: productSlabPricing.product_id,
+							min_quantity: productSlabPricing.min_quantity,
+							max_quantity: productSlabPricing.max_quantity,
+							unit_price: productSlabPricing.unit_price,
+							start_date: productSlabPricing.start_date,
+							end_date: productSlabPricing.end_date,
+							is_active: productSlabPricing.is_active,
+						})
 						.from(productSlabPricing)
 						.where(
 							and(

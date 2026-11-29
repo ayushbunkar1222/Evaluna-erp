@@ -55,7 +55,7 @@ export default function TripLoadingDetailsPage({
 	} = trpc.loader.getTripLoadingDetails.useQuery(
 		{ tripId: numericTripId },
 		{
-			refetchOnWindowFocus: true, },
+			refetchOnWindowFocus: false, },
 	);
 
 	const startLoadingMutation = trpc.loader.startLoadingTrip.useMutation({

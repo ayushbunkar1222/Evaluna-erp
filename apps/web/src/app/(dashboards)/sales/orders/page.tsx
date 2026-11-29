@@ -409,45 +409,74 @@ export default function OrdersPage() {
 
 	const utils = trpc.useUtils();
 
+	const ordersListQueryInput = {
+		page,
+		limit: pageSize,
+		search: debouncedSearch.trim() || undefined,
+		status: statusFilter !== "all" ? statusFilter : undefined,
+		startDate: startDate || undefined,
+		endDate: endDate || undefined,
+	};
+
 	const updateMutation = trpc.orders.update.useMutation({
-		onSuccess: () => {
-			utils.orders.invalidate();
-			utils.inventory.invalidate();
-			utils.pos.invalidate();
-			utils.products.invalidate();
-			utils.picker.getPending.invalidate();
-			utils.picker.getDashboardStats.invalidate();
-			utils.warehouse.getPickingQueue.invalidate();
-			toast.success(t("updated"));
+		onMutate: async (variables) => {
+			await utils.orders.list.cancel(ordersListQueryInput);
+			const prev = utils.orders.list.getData(ordersListQueryInput);
+			utils.orders.list.setData(ordersListQueryInput, (old: any) => {
+				if (!Array.isArray(old)) return old;
+				return old.map((order: any) =>
+					order.id === variables.id
+						? {
+								...order,
+								status: variables.status ?? order.status,
+								total_amount:
+									variables.totalAmount !== undefined
+										? String(variables.totalAmount)
+										: order.total_amount,
+							}
+						: order,
+				);
+			});
 			setIsDialogOpen(false);
+			return { prev };
 		},
-		onError: () => {
+		onSuccess: () => {
+			toast.success(t("updated"));
+		},
+		onError: (_err, _vars, ctx) => {
+			if (ctx?.prev) utils.orders.list.setData(ordersListQueryInput, ctx.prev);
 			toast.error(t("updateError"));
 		},
 	});
 
 	const cancelMutation = trpc.orders.cancelOrder.useMutation({
+		onMutate: async (variables) => {
+			await utils.orders.list.cancel(ordersListQueryInput);
+			const prev = utils.orders.list.getData(ordersListQueryInput);
+			utils.orders.list.setData(ordersListQueryInput, (old: any) => {
+				if (!Array.isArray(old)) return old;
+				return old.map((order: any) =>
+					order.id === variables.orderId
+						? { ...order, status: "cancelled" }
+						: order,
+				);
+			});
+			setIsDeleteOpen(false);
+			return { prev };
+		},
 		onSuccess: () => {
-			utils.orders.invalidate();
-			utils.inventory.invalidate();
 			utils.pos.invalidate();
-			utils.products.invalidate();
-			utils.warehouse.invalidate();
-			utils.dashboard.invalidate();
-			utils.picker.invalidate();
-			utils.delivery.invalidate();
-			utils.finance.invalidate();
 			toast.success(
 				locale === "hi"
 					? `ऑर्डर ORD-${deleteId} सफलतापूर्वक निरस्त किया गया और स्टॉक इन्वेंट्री में तुरंत वापस जोड़ दिया गया.`
 					: `Order ORD-${deleteId} cancelled and items immediately restored to inventory.`,
 			);
-			setIsDeleteOpen(false);
 			setDeleteId(null);
 			setCancelReasonPreset("");
 			setCustomCancelReason("");
 		},
-		onError: (err) => {
+		onError: (err, _vars, ctx) => {
+			if (ctx?.prev) utils.orders.list.setData(ordersListQueryInput, ctx.prev);
 			toast.error(
 				locale === "hi"
 					? `ऑर्डर निरस्त करने में विफल: ${err.message}`

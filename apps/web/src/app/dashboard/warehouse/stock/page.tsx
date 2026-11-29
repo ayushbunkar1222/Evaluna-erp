@@ -322,38 +322,79 @@ export default function StockPage() {
 	);
 
 	const updateMutation = trpc.inventory.updateStockAndPrice.useMutation({
+		onMutate: async (variables) => {
+			await utils.inventory.list.cancel({ limit: 1000 });
+			const prev = utils.inventory.list.getData({ limit: 1000 });
+			utils.inventory.list.setData({ limit: 1000 }, (old: any) => {
+				if (!old?.items) return old;
+				return {
+					...old,
+					items: old.items.map((item: any) => {
+						const matches =
+							(variables.productId && item.productId === variables.productId) ||
+							(variables.inventoryId && item.id === variables.inventoryId);
+						if (!matches) return item;
+						return {
+							...item,
+							qty_on_hand: variables.qtyOnHand,
+							price: variables.price,
+							sellingRate: variables.price,
+							costPrice: variables.costPrice ?? item.costPrice,
+							product: variables.name ? toBilingualProductName(variables.name) : item.product,
+							sku: variables.sku ?? item.sku,
+							category: variables.category ?? item.category,
+							unit: variables.unit ?? item.unit,
+							reorder_level: variables.reorderLevel ?? item.reorder_level,
+							imageUrl: variables.imageUrl !== undefined ? variables.imageUrl : item.imageUrl,
+						};
+					}),
+				};
+			});
+			setEditItem(null);
+			return { prev };
+		},
 		onSuccess: () => {
 			toast.success(
 				"Product specifications & stock updated successfully! Synced across POS & dashboards.",
 			);
-			utils.inventory.invalidate();
 			utils.pos.invalidate();
-			utils.products.invalidate();
 			utils.customer.invalidate();
-			refetch();
-			setEditItem(null);
 		},
-		onError: (err) => {
+		onError: (err, _vars, ctx) => {
+			if (ctx?.prev) utils.inventory.list.setData({ limit: 1000 }, ctx.prev);
 			toast.error(`Failed to update product: ${err.message}`);
 		},
 	});
 
 	const deleteMutation = trpc.products.delete.useMutation({
+		onMutate: async (variables: any) => {
+			await utils.inventory.list.cancel({ limit: 1000 });
+			const prev = utils.inventory.list.getData({ limit: 1000 });
+			utils.inventory.list.setData({ limit: 1000 }, (old: any) => {
+				if (!old?.items) return old;
+				return {
+					...old,
+					items: old.items.filter(
+						(item: any) => item.productId !== variables.id && item.id !== variables.id,
+					),
+					total: Math.max(0, (old.total || 0) - 1),
+				};
+			});
+			setDeleteItem(null);
+			setEditItem(null);
+			return { prev };
+		},
 		onSuccess: () => {
 			toast.success(
 				locale === "hi"
 					? "उत्पाद डेटाबेस से सफलतापूर्वक हटा दिया गया!"
 					: "Product deleted successfully from inventory register!",
 			);
-			utils.inventory.invalidate();
 			utils.pos.invalidate();
-			utils.products.invalidate();
 			utils.customer.invalidate();
-			refetch();
-			setDeleteItem(null);
-			setEditItem(null);
 		},
-		onError: (err) => {
+		onError: (err, _vars, ctx) => {
+			if (ctx?.prev) utils.inventory.list.setData({ limit: 1000 }, ctx.prev);
 			toast.error(`Failed to delete product: ${err.message}`);
 		},
 	});
@@ -590,15 +631,39 @@ export default function StockPage() {
 	};
 
 	const addItemMutation = trpc.inventory.addItem.useMutation({
-		onSuccess: () => {
+		onSuccess: (data: any, variables: any) => {
 			toast.success(
 				"New item added to warehouse stock & synchronized across all dashboards!",
 			);
-			utils.inventory.invalidate();
+			if (data?.product) {
+				utils.inventory.list.setData({ limit: 1000 }, (old: any) => {
+					if (!old?.items) return old;
+					const newEntry = {
+						id: data.inventory?.id || data.product.id,
+						productId: data.product.id,
+						product: data.product.name,
+						sku: data.product.sku,
+						category: data.product.category || "General",
+						unit: data.product.unit || "Pcs",
+						price: Number(data.product.price || variables.price || 0),
+						sellingRate: Number(data.product.price || variables.price || 0),
+						costPrice: Number(data.product.costPrice || variables.costPrice || 0),
+						qty_on_hand: Number(variables.initialStock || 0),
+						reorder_level: Number(variables.reorderLevel ?? 10),
+						status: Number(variables.initialStock || 0) <= 0 ? "out_of_stock" : "in_stock",
+						branchId: variables.branchId || 1,
+						branch: "Bhopal Main Warehouse",
+						slabs: [],
+					};
+					return {
+						...old,
+						items: [newEntry, ...old.items],
+						total: (old.total || 0) + 1,
+					};
+				});
+			}
 			utils.pos.invalidate();
-			utils.products.invalidate();
 			utils.customer.invalidate();
-			refetch();
 			setAddItemOpen(false);
 			setNewItem({
 				name: "",

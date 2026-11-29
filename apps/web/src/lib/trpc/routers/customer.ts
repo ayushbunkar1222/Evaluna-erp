@@ -668,7 +668,13 @@ export const customerRouter = router({
 
 			const [activeDiscounts, activeSlabs, invRows] = await Promise.all([
 				ctx.db
-					.select()
+					.select({
+						product_id: dailyProductDiscounts.product_id,
+						discounted_price: dailyProductDiscounts.discounted_price,
+						discount_percent: dailyProductDiscounts.discount_percent,
+						reason: dailyProductDiscounts.reason,
+						end_date: dailyProductDiscounts.end_date,
+					})
 					.from(dailyProductDiscounts)
 					.where(
 						and(
@@ -682,7 +688,16 @@ export const customerRouter = router({
 					}),
 				productIds.length > 0
 					? ctx.db
-							.select()
+							.select({
+								id: productSlabPricing.id,
+								product_id: productSlabPricing.product_id,
+								min_quantity: productSlabPricing.min_quantity,
+								max_quantity: productSlabPricing.max_quantity,
+								unit_price: productSlabPricing.unit_price,
+								start_date: productSlabPricing.start_date,
+								end_date: productSlabPricing.end_date,
+								is_active: productSlabPricing.is_active,
+							})
 							.from(productSlabPricing)
 							.where(
 								and(

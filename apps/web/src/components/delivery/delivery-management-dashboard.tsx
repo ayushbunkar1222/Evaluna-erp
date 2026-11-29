@@ -95,7 +95,7 @@ export function DeliveryManagementDashboard({
 	const { data: routes = initialRoutes, refetch: refetchRoutes } =
 		trpc.delivery.listRoutes.useQuery({});
 	const { data: trips = initialTrips || [], refetch: refetchTrips } =
-		trpc.delivery.listAllTrips.useQuery({}, { refetchInterval: 10000, refetchOnWindowFocus: true });
+		trpc.delivery.listAllTrips.useQuery({}, { refetchOnWindowFocus: false });
 	const { data: vehiclesData, refetch: refetchVehicles } =
 		trpc.vehicles.list.useQuery({});
 	const vehicles = vehiclesData || initialVehicles || [];
@@ -161,7 +161,7 @@ export function DeliveryManagementDashboard({
 		};
 	};
 	const { data: routeWaitingPool = [], refetch: refetchRoutePool } =
-		trpc.delivery.getRouteWaitingPool.useQuery({}, { refetchInterval: 15000, refetchOnWindowFocus: true });
+		trpc.delivery.getRouteWaitingPool.useQuery({}, { refetchOnWindowFocus: false });
 
 	const releaseToLoaderMutation = trpc.delivery.releaseToLoader.useMutation({
 		onSuccess: () => {

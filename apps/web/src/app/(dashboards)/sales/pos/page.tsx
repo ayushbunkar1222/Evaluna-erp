@@ -474,10 +474,10 @@ function POSContent() {
 	);
 
 	const { data: catalog, isLoading } = trpc.pos.catalog.useQuery(undefined, {
-		staleTime: 30 * 1000, // 30 seconds — allows fresh products to appear quickly
+		staleTime: 60 * 1000, // 60s client cache — invalidated optimistically on checkout
 		gcTime: 15 * 60 * 1000,
-		refetchOnWindowFocus: true, // Re-fetch when salesperson switches tabs/windows (e.g. after warehouse adds items)
-		refetchOnMount: true,
+		refetchOnWindowFocus: false,
+		refetchOnMount: false,
 	});
 
 	const [effectiveCatalog, setEffectiveCatalog] = useState<any[]>([]);
@@ -626,13 +626,46 @@ function POSContent() {
 			setExtraChargesReason("");
 			setCustomBillDate("");
 
-			// Non-blocking background cache invalidation so UI resets instantly without freezing
+			// Optimistically deduct sold quantities from in-memory & local POS catalog (0 catalog refetch compute!)
+			const soldMap = new Map<number, number>();
+			for (const item of cart) {
+				soldMap.set(item.id, (soldMap.get(item.id) || 0) + Number(item.qty || 0));
+			}
+			if (soldMap.size > 0) {
+				utils.pos.catalog.setData(undefined, (old) => {
+					if (!old) return old;
+					return old.map((p: any) => {
+						const sold = soldMap.get(p.id);
+						if (!sold) return p;
+						const nextStock = Math.max(0, Number(p.qty_on_hand || 0) - sold);
+						return {
+							...p,
+							qty_on_hand: nextStock,
+							isOutOfStock: nextStock <= 0,
+							isLowStock: nextStock > 0 && nextStock <= Number(p.reorder_level ?? 10),
+						};
+					});
+				});
+				setEffectiveCatalog((prev) =>
+					prev.map((p: any) => {
+						const sold = soldMap.get(p.id);
+						if (!sold) return p;
+						const nextStock = Math.max(0, Number(p.qty_on_hand || 0) - sold);
+						return {
+							...p,
+							qty_on_hand: nextStock,
+							isOutOfStock: nextStock <= 0,
+							isLowStock: nextStock > 0 && nextStock <= Number(p.reorder_level ?? 10),
+						};
+					}),
+				);
+			}
+
+			// Minimal background invalidation only for orders & cashbook (no full catalog refetch)
 			setTimeout(() => {
 				utils.orders.list.invalidate();
 				utils.cashbook.getLedger.invalidate();
 				utils.cashbook.getDailySummary.invalidate();
-				utils.pos.catalog.invalidate();
-				utils.inventory.list.invalidate();
 			}, 50);
 
 			if (resumeId) {

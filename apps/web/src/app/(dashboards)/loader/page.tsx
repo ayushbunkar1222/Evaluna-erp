@@ -60,14 +60,14 @@ export default function LoaderDashboard() {
 		isLoading: isLoadingStats,
 		refetch: refetchStats,
 	} = trpc.loader.getDashboardStats.useQuery(undefined, {
-		refetchOnWindowFocus: true, });
+		refetchOnWindowFocus: false, });
 
 	const {
 		data: loadingQueue = [],
 		isLoading: isLoadingQueue,
 		refetch: refetchQueue,
 	} = trpc.loader.getLoadingQueue.useQuery(undefined, {
-		refetchOnWindowFocus: true, });
+		refetchOnWindowFocus: false, });
 
 	const {
 		data: packedOrders = [],
