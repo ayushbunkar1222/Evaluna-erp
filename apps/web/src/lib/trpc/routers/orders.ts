@@ -898,11 +898,22 @@ export const ordersRouter = router({
 					}),
 				),
 				total: z.number().nonnegative(),
+				idempotencyKey: z.string().max(128).optional(),
 			}),
 		)
 		.output(orderWithCustomerSchema)
 		.mutation(async ({ ctx, input }) => {
 			return db.transaction(async (tx: any) => {
+				if (input.idempotencyKey) {
+					const existingOrder = await tx.query.orders.findFirst({
+						where: eq(orders.idempotency_key, input.idempotencyKey),
+						with: { customer: true },
+					});
+					if (existingOrder) {
+						return existingOrder;
+					}
+				}
+
 				const [orderData] = await tx
 					.insert(orders)
 					.values({
@@ -911,6 +922,7 @@ export const ordersRouter = router({
 						total_amount: input.total.toString(),
 						user_uid: ctx.user.id,
 						status: "completed",
+						idempotency_key: input.idempotencyKey || null,
 					})
 					.returning();
 

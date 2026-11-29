@@ -234,10 +234,23 @@ export const posRouter = router({
 				couponId: z.number().optional(),
 				isOfflineSync: z.boolean().optional(),
 				customBillDate: z.string().optional(),
+				idempotencyKey: z.string().max(128).optional(),
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
 			return await ctx.db.transaction(async (tx) => {
+				// Idempotency guard: prevent duplicate bills & double stock deduction on retries/double-taps
+				if (input.idempotencyKey) {
+					const [existingOrder] = await tx
+						.select()
+						.from(orders)
+						.where(eq(orders.idempotency_key, input.idempotencyKey))
+						.limit(1);
+					if (existingOrder) {
+						return existingOrder;
+					}
+				}
+
 				const userId = ctx.user.id || (ctx.user as any).userId;
 				const effectiveBranchId =
 					input.branchId ||
@@ -375,6 +388,7 @@ export const posRouter = router({
 							branch_id: effectiveBranchId,
 							status,
 							finance_status: input.payments && input.payments.length > 0 ? "paid" : "pending",
+							idempotency_key: input.idempotencyKey || null,
 							created_at: createdAtDate,
 						})
 						.returning();

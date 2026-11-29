@@ -427,6 +427,7 @@ function POSContent() {
 	const [tempCustomExtraReason, setTempCustomExtraReason] =
 		useState<string>("");
 	const checkingOutRef = useRef(false);
+	const checkoutIdempotencyKeyRef = useRef<string | null>(null);
 
 	// Summary Breakdown Accordion toggle state (collapsed on mobile by default to maximize space for items)
 	const [showSummaryDetails, setShowSummaryDetails] = useState<boolean>(() => {
@@ -600,6 +601,7 @@ function POSContent() {
 	const checkoutMutation = trpc.pos.checkout.useMutation({
 		onSuccess: (data) => {
 			checkingOutRef.current = false;
+			checkoutIdempotencyKeyRef.current = null;
 			toast.success(t.successMsg);
 			setLastCompletedOrder({
 				id: data.id,
@@ -1275,8 +1277,12 @@ function POSContent() {
 		}
 
 		checkingOutRef.current = true;
+		if (!checkoutIdempotencyKeyRef.current) {
+			checkoutIdempotencyKeyRef.current = crypto.randomUUID();
+		}
 		setLastPayments(payments);
 		checkoutMutation.mutate({
+			idempotencyKey: checkoutIdempotencyKeyRef.current,
 			existingOrderId:
 				resumedOrderId ?? (resumeId ? Number(resumeId) : undefined),
 			customerId: customer?.customerId || customerDetails?.customerId,

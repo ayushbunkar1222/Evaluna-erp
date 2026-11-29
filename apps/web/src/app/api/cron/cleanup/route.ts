@@ -1,7 +1,8 @@
+import { refreshDailyBranchMetrics } from "@/lib/analytics/daily-metrics-rollup";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { session, verification } from "@/lib/db/auth-schema";
-import { notifications } from "@/lib/db/schema";
+import { attachments, auditLogs, notifications } from "@/lib/db/schema";
 import { gpsLogs } from "@evaluna/db/schema/delivery";
 import { and, eq, lt } from "drizzle-orm";
 import { NextResponse } from "next/server";
@@ -35,6 +36,7 @@ export async function GET(req: Request) {
 	const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 	const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
 	const ninetyDaysAgo = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+	const oneEightyDaysAgo = new Date(now.getTime() - 180 * 24 * 60 * 60 * 1000);
 
 	try {
 		const [
@@ -43,6 +45,9 @@ export async function GET(req: Request) {
 			deletedReadNotifications,
 			deletedStaleNotifications,
 			deletedGpsLogs,
+			deletedAttachments,
+			deletedAuditLogs,
+			rollupResult,
 		] = await Promise.all([
 			db
 				.delete(session)
@@ -69,6 +74,20 @@ export async function GET(req: Request) {
 				.delete(gpsLogs)
 				.where(lt(gpsLogs.created_at, sixtyDaysAgo))
 				.returning({ id: gpsLogs.id }),
+			db
+				.delete(attachments)
+				.where(
+					and(
+						eq(attachments.is_deleted, true),
+						lt(attachments.created_at, thirtyDaysAgo),
+					),
+				)
+				.returning({ id: attachments.id }),
+			db
+				.delete(auditLogs)
+				.where(lt(auditLogs.created_at, oneEightyDaysAgo))
+				.returning({ id: auditLogs.id }),
+			refreshDailyBranchMetrics(2),
 		]);
 
 		const durationMs = Math.round(performance.now() - start);
@@ -82,7 +101,10 @@ export async function GET(req: Request) {
 				read_notifications_30d: deletedReadNotifications.length,
 				stale_notifications_90d: deletedStaleNotifications.length,
 				old_gps_logs_60d: deletedGpsLogs.length,
+				soft_deleted_attachments_30d: deletedAttachments.length,
+				old_audit_logs_180d: deletedAuditLogs.length,
 			},
+			rollup: rollupResult,
 			timestamp: now.toISOString(),
 		});
 	} catch (error: unknown) {

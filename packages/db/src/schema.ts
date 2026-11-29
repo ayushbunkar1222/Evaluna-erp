@@ -229,6 +229,7 @@ export const orders = pgTable(
 			scale: 2,
 		}).default("0"),
 		adjustment_details: jsonb("adjustment_details"),
+		idempotency_key: varchar("idempotency_key", { length: 128 }),
 		created_at: timestamp("created_at").defaultNow(),
 	},
 	(table) => ({
@@ -256,6 +257,9 @@ export const orders = pgTable(
 			table.status,
 			table.created_at,
 		),
+		idempotencyKeyIdx: uniqueIndex("uniq_orders_idempotency_key")
+			.on(table.idempotency_key)
+			.where(sql`${table.idempotency_key} IS NOT NULL`),
 	}),
 );
 
@@ -3172,6 +3176,41 @@ export const productSlabPricing = pgTable(
 		endDateIdx: index("idx_product_slab_end_date").on(table.end_date),
 	}),
 );
+
+// ── Daily Branch Metrics Rollup (Pre-computed O(1) Dashboard Summaries) ──────
+export const dailyBranchMetrics = pgTable(
+	"daily_branch_metrics",
+	{
+		id: serial("id").primaryKey(),
+		branch_id: integer("branch_id")
+			.references(() => branches.id, { onDelete: "cascade" })
+			.notNull(),
+		metric_date: varchar("metric_date", { length: 10 }).notNull(), // YYYY-MM-DD
+		total_orders: integer("total_orders").notNull().default(0),
+		completed_orders: integer("completed_orders").notNull().default(0),
+		cancelled_orders: integer("cancelled_orders").notNull().default(0),
+		total_revenue: decimal("total_revenue", { precision: 14, scale: 2 })
+			.notNull()
+			.default("0"),
+		total_discount: decimal("total_discount", { precision: 14, scale: 2 })
+			.notNull()
+			.default("0"),
+		total_tax: decimal("total_tax", { precision: 14, scale: 2 })
+			.notNull()
+			.default("0"),
+		updated_at: timestamp("updated_at")
+			.defaultNow()
+			.$onUpdateFn(() => new Date()),
+	},
+	(table) => ({
+		branchDateUniq: uniqueIndex("uniq_daily_branch_metrics_branch_date").on(
+			table.branch_id,
+			table.metric_date,
+		),
+		metricDateIdx: index("idx_daily_branch_metrics_date").on(table.metric_date),
+	}),
+);
+
 
 export const productSlabPricingRelations = relations(
 	productSlabPricing,

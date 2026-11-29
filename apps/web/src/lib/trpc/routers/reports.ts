@@ -3,6 +3,7 @@ import {
 	branches,
 	branchInventory,
 	customers,
+	dailyBranchMetrics,
 	loyaltyHistory,
 	orderItems,
 	orders,
@@ -28,6 +29,36 @@ const reportInput = z.object({
 });
 
 export const reportsRouter = router({
+	/**
+	 * O(1) pre-computed daily branch metrics from `daily_branch_metrics`.
+	 * Avoids full-table order scans for executive & manager summary cards.
+	 */
+	getDailyBranchMetrics: protectedProcedure
+		.input(
+			z.object({
+				branch_id: z.number().optional(),
+				startDate: z.string().optional(),
+				endDate: z.string().optional(),
+				limit: z.number().min(1).max(365).default(30),
+			}),
+		)
+		.query(async ({ input, ctx }) => {
+			const bId = input.branch_id ?? ctx.user.branchId;
+			const conditions: any[] = [];
+			if (bId) conditions.push(eq(dailyBranchMetrics.branch_id, bId));
+			if (input.startDate)
+				conditions.push(gte(dailyBranchMetrics.metric_date, input.startDate));
+			if (input.endDate)
+				conditions.push(lte(dailyBranchMetrics.metric_date, input.endDate));
+
+			return db
+				.select()
+				.from(dailyBranchMetrics)
+				.where(conditions.length > 0 ? and(...conditions) : undefined)
+				.orderBy(desc(dailyBranchMetrics.metric_date))
+				.limit(input.limit);
+		}),
+
 	getDayWiseSalesMarginReport: protectedProcedure
 		.input(
 			z.object({
