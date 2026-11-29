@@ -366,24 +366,27 @@ export default function DriverHistoryPage() {
 					open={!!selectedTrip}
 					onOpenChange={(open) => !open && setSelectedTrip(null)}
 				>
-					<DialogContent className="w-[95vw] max-w-[95vw] sm:max-w-[700px] max-h-[90vh] overflow-y-auto overflow-x-hidden p-3 sm:p-6 border-border bg-background text-foreground">
-						<DialogHeader>
-							<DialogTitle className="flex items-start justify-between gap-2 pr-6 font-bold text-foreground text-base sm:text-xl leading-snug">
+					<DialogContent
+						className="w-[95vw] max-w-[95vw] sm:max-w-[700px] max-h-[88vh] overflow-y-auto overflow-x-hidden touch-pan-y p-3 sm:p-6 border-border bg-background text-foreground"
+						style={{ WebkitOverflowScrolling: "touch" }}
+					>
+						<DialogHeader className="min-w-0 max-w-full text-left">
+							<DialogTitle className="flex items-start justify-between gap-2 pr-7 font-bold text-foreground text-sm sm:text-xl leading-snug min-w-0">
 								<div className="flex items-center gap-2 min-w-0">
-									<TruckIcon className="h-5 w-5 sm:h-6 sm:w-6 text-blue-500 shrink-0" />
+									<TruckIcon className="h-4 w-4 sm:h-6 sm:w-6 text-blue-500 shrink-0" />
 									<span className="break-words">
 										Trip Details & Financial Settlement (
 										{selectedTrip.tripNumber})
 									</span>
 								</div>
 							</DialogTitle>
-							<DialogDescription className="text-muted-foreground text-xs">
+							<DialogDescription className="text-muted-foreground text-[11px] sm:text-xs">
 								Complete breakdown of customer stops, Cash vs Online payment
 								collections, and delivery status.
 							</DialogDescription>
 						</DialogHeader>
 
-						<div className="space-y-4 py-2 text-sm">
+						<div className="w-full min-w-0 max-w-full space-y-3 sm:space-y-4 py-1 sm:py-2 text-sm">
 							{/* Summary Header Card */}
 							<div className="grid grid-cols-2 gap-3 rounded-xl border border-blue-200/60 bg-blue-50/60 p-3.5 text-xs sm:grid-cols-4 dark:border-blue-900/40 dark:bg-blue-950/30">
 								<div>
@@ -481,13 +484,13 @@ export default function DriverHistoryPage() {
 								});
 
 								return (
-							<div className="space-y-3 pt-2">
+							<div className="w-full min-w-0 max-w-full space-y-3 pt-2">
 								<h4 className="font-bold text-foreground text-xs uppercase tracking-wider flex items-center gap-1.5">
-									<Layers className="h-4 w-4 text-indigo-500" />
-									2-Bill Handover Lifecycle Audit (दोनों बिलों का तुलनात्मक विवरण)
+									<Layers className="h-4 w-4 text-indigo-500 shrink-0" />
+									<span className="truncate">2-Bill Handover Lifecycle Audit</span>
 								</h4>
 
-								<Tabs defaultValue="bill2" className="w-full space-y-3">
+								<Tabs defaultValue="bill2" className="w-full min-w-0 max-w-full space-y-3">
 									<div className="w-full overflow-x-auto no-scrollbar">
 										<TabsList className="inline-flex w-max min-w-full flex-nowrap justify-start sm:grid sm:w-full sm:grid-cols-2 bg-muted/60 p-1 border border-border/40">
 											<TabsTrigger value="bill1" className="shrink-0 text-xs font-semibold py-1.5 flex items-center gap-1.5 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs">
@@ -582,15 +585,15 @@ export default function DriverHistoryPage() {
 									</TabsContent>
 
 									{/* BILL 2: FINAL DOORSTEP SETTLED BILL */}
-									<TabsContent value="bill2">
-										<div className="rounded-lg border border-emerald-200/80 bg-emerald-50/40 p-3 space-y-3 dark:border-emerald-900/50 dark:bg-emerald-950/30">
-											<div className="flex items-center justify-between">
-												<div className="text-xs font-bold text-emerald-950 dark:text-emerald-200 flex items-center gap-1.5">
-													<PackageCheck className="h-4 w-4 text-emerald-500" />
-													<span>Bill 2: Final Doorstep Delivered & Collected Bill (अंतिम संग्रह)</span>
+									<TabsContent value="bill2" className="w-full min-w-0 max-w-full">
+										<div className="w-full min-w-0 max-w-full rounded-lg border border-emerald-200/80 bg-emerald-50/40 p-2.5 sm:p-3 space-y-3 dark:border-emerald-900/50 dark:bg-emerald-950/30">
+											<div className="flex flex-wrap items-center justify-between gap-1.5">
+												<div className="text-xs font-bold text-emerald-950 dark:text-emerald-200 flex items-center gap-1.5 min-w-0">
+													<PackageCheck className="h-4 w-4 text-emerald-500 shrink-0" />
+													<span className="truncate">Bill 2: Final Settled Bill</span>
 												</div>
-												<span className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-300">
-													Handover Total: ₹{selectedTrip.totalCollected.toFixed(2)}
+												<span className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-300 shrink-0">
+													Total: ₹{selectedTrip.totalCollected.toFixed(2)}
 												</span>
 											</div>
 
@@ -620,7 +623,7 @@ export default function DriverHistoryPage() {
 														: Math.max(0, stopGrossTotal - stopDiscount + stopExtraCharges);
 
 													return (
-														<div key={st.stopId} className="rounded-lg border border-border bg-card overflow-hidden space-y-0 shadow-2xs">
+														<div key={st.stopId} className="w-full min-w-0 max-w-full rounded-lg border border-border bg-card overflow-hidden space-y-0 shadow-2xs">
 															{/* Stop Summary Header */}
 															<div className="flex flex-wrap items-center justify-between gap-2 bg-muted/40 p-2.5 border-b border-border text-xs">
 																<div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -681,8 +684,36 @@ export default function DriverHistoryPage() {
 																</div>
 															</div>
 
-															{/* Itemized Products Table */}
-															<div className="w-full overflow-x-auto">
+															{/* Mobile Compact Itemized List */}
+															<div className="divide-y divide-border/60 md:hidden">
+																{delItems.map((it: any, iIdx: number) => (
+																	<div key={iIdx} className="flex items-center justify-between gap-2 px-2.5 py-2 text-xs">
+																		<div className="min-w-0 flex-1">
+																			<p className="truncate font-medium text-foreground">{it.name}</p>
+																			<p className="text-[11px] text-muted-foreground">
+																				Qty: <span className="font-bold text-emerald-600 dark:text-emerald-400">{it.qty}</span> × ₹{Number(it.price || 0).toLocaleString("en-IN")}
+																			</p>
+																		</div>
+																		<span className="shrink-0 font-mono font-bold text-emerald-700 dark:text-emerald-300">
+																			₹{(Number(it.price || 0) * Number(it.qty ?? 1)).toFixed(2).replace(/\.00$/, "")}
+																		</span>
+																	</div>
+																))}
+																<div className="flex items-center justify-between bg-emerald-500/15 px-2.5 py-2 text-xs font-bold">
+																	<span className="text-emerald-950 dark:text-emerald-200">Settled Total</span>
+																	<span className="font-mono text-emerald-700 dark:text-emerald-300">
+																		₹{stopFinalTotal.toFixed(2).replace(/\.00$/, "")}
+																	</span>
+																</div>
+																{Number(st.outstandingAmount || 0) > 0 && (
+																	<div className="bg-amber-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+																		⚠️ Pending: ₹{Number(st.outstandingAmount).toFixed(2)} {st.paymentDifferenceReason ? `(${st.paymentDifferenceReason})` : ""}
+																	</div>
+																)}
+															</div>
+
+															{/* Desktop Itemized Products Table */}
+															<div className="hidden w-full overflow-x-auto md:block">
 															<Table className="w-full min-w-[420px] text-xs">
 																<TableHeader className="bg-muted/30">
 																	<TableRow className="border-border">

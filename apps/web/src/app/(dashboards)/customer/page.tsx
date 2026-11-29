@@ -26,6 +26,17 @@ import { useLocale } from "next-intl";
 import { useRealtimeStock } from "@/hooks/use-realtime-stock";
 import { motion, PageTransition } from "@/lib/animations";
 import { getOfferCountdown } from "@/lib/pricing/slab-pricing";
+import {
+	MobileCollapsibleSection,
+	MobileCompactList,
+	MobileHeader,
+	MobileListRow,
+	MobileMetricGrid,
+	MobileMetricTile,
+	MobileQuickAction,
+	MobileQuickActionGrid,
+	MobileSection,
+} from "@/components/shared/mobile-dashboard";
 import { useTRPC } from "@/lib/trpc/client";
 
 export default function CustomerDashboard() {
@@ -152,7 +163,131 @@ export default function CustomerDashboard() {
 	}
 
 	return (
-		<PageTransition className="container grid min-w-0 flex-1 items-start gap-4 p-6 sm:gap-6">
+		<PageTransition className="container grid min-w-0 flex-1 items-start gap-4 p-2 sm:p-6 sm:gap-6">
+			{/* Mobile-First Dedicated Layout */}
+			<div className="w-full min-w-0 max-w-full space-y-4 md:hidden">
+				<MobileHeader
+					title={t.title}
+					subtitle={t.subtitle}
+					icon={ShoppingBagIcon}
+					actions={
+						<Button size="sm" className="h-9 px-2.5 text-xs" asChild>
+							<Link href="/customer/products">
+								<ShoppingBagIcon className="mr-1 h-4 w-4" /> Shop
+							</Link>
+						</Button>
+					}
+				/>
+
+				<MobileSection title="Orders & Balance">
+					<MobileMetricGrid cols={2}>
+						<MobileMetricTile
+							label={t.activeOrdersTitle}
+							value={(stats as any)?.activeOrdersCount ?? 0}
+							subtext={t.activeOrdersDesc}
+							icon={ShoppingBagIcon}
+							tone="blue"
+							href="/customer/orders"
+						/>
+						<MobileMetricTile
+							label={t.pendingConfTitle}
+							value={(stats as any)?.pendingReviewCount ?? 0}
+							subtext={t.pendingConfDesc}
+							icon={ClockIcon}
+							tone="amber"
+							href="/customer/orders"
+						/>
+						<MobileMetricTile
+							label={t.confirmedOrdersTitle}
+							value={(stats as any)?.confirmedOrdersCount ?? 0}
+							subtext={t.confirmedOrdersDesc}
+							icon={CheckCircle2Icon}
+							tone="emerald"
+							href="/customer/orders"
+						/>
+						<MobileMetricTile
+							label={t.completedOrdersTitle}
+							value={(stats as any)?.completedOrdersCount ?? 0}
+							subtext={t.completedOrdersDesc}
+							icon={ActivityIcon}
+							tone="purple"
+							href="/customer/orders"
+						/>
+					</MobileMetricGrid>
+				</MobileSection>
+
+				<MobileSection title={t.quickActions}>
+					<MobileQuickActionGrid>
+						<MobileQuickAction
+							label={t.placeOrder}
+							description="Browse & add items"
+							icon={ShoppingBagIcon}
+							tone="blue"
+							href="/customer/products"
+						/>
+						<MobileQuickAction
+							label={t.viewOrders}
+							description="Track & invoices"
+							icon={PackageIcon}
+							tone="emerald"
+							href="/customer/orders"
+						/>
+						<MobileQuickAction
+							label={t.walletTitle}
+							description={`₹${Number((stats as any)?.walletBalance || 0).toFixed(0)} credit`}
+							icon={FlameIcon}
+							tone="amber"
+							href="/customer/payments"
+						/>
+						<MobileQuickAction
+							label={t.myProfile}
+							description="Account & address"
+							icon={UserIcon}
+							tone="purple"
+							href="/customer/profile"
+						/>
+					</MobileQuickActionGrid>
+				</MobileSection>
+
+				<MobileSection
+					title={t.productsPriceCatalog}
+					actionLabel={t.viewFullCatalog}
+					actionHref="/customer/products"
+				>
+					<MobileCompactList emptyText="No products available">
+						{(Array.isArray(products) ? products : [])
+							.slice(0, 5)
+							.map((prod: any) => (
+								<MobileListRow
+									key={prod.id}
+									title={prod.name}
+									subtitle={prod.category_name || prod.sku || "In Stock"}
+									rightPrimary={`₹${Number(prod.selling_price ?? prod.price ?? 0).toFixed(2)}`}
+									href="/customer/products"
+								/>
+							))}
+					</MobileCompactList>
+				</MobileSection>
+
+				<MobileCollapsibleSection title="Loyalty & Order Stats">
+					<MobileMetricGrid cols={2}>
+						<MobileMetricTile
+							label={t.loyaltyTitle}
+							value={(stats as any)?.loyaltyPoints ?? 0}
+							subtext={(stats as any)?.loyaltyTier || "Standard"}
+							tone="amber"
+						/>
+						<MobileMetricTile
+							label={t.totalTitle}
+							value={(stats as any)?.totalOrdersCount ?? 0}
+							tone="blue"
+						/>
+					</MobileMetricGrid>
+				</MobileCollapsibleSection>
+			</div>
+
+			{/* Desktop Layout (Preserved Intact) */}
+			<div className="hidden md:grid md:gap-6">
 			{/* Header */}
 			<div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
 				<div className="flex flex-col gap-1">
@@ -575,6 +710,7 @@ export default function CustomerDashboard() {
 					</CardContent>
 				</Card>
 			</motion.div>
+			</div>
 		</PageTransition>
 	);
 }
