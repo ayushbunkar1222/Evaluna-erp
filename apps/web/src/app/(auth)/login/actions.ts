@@ -115,6 +115,9 @@ export async function login(formData: FormData) {
 		email.endsWith("@evaluna.com") ||
 		email.endsWith("@evaluna.dev");
 
+	const isVerificationBypassed =
+		isEvalunaAccount || email === "naitiksahu6323@gmail.com";
+
 	let user:
 		| Awaited<ReturnType<typeof auth.api.signInEmail>>["user"]
 		| undefined;
@@ -405,8 +408,8 @@ export async function login(formData: FormData) {
 	}
 
 	// Server-side verification check:
-	// Bypass verification check for internal @evaluna organization accounts
-	if (!user.emailVerified && !isEvalunaAccount) {
+	// Bypass verification check for internal @evaluna organization accounts & whitelisted accounts
+	if (!user.emailVerified && !isVerificationBypassed) {
 		try {
 			await auth.api.signOut({ headers: reqHeaders });
 		} catch {}
@@ -420,7 +423,7 @@ export async function login(formData: FormData) {
 	// 2FA Challenge: All external accounts require secondary email OTP factor on untrusted devices.
 	// Internal @evaluna staff accounts and recognized 3-day trusted devices bypass OTP.
 	let isTrusted = false;
-	if (!isEvalunaAccount) {
+	if (!isVerificationBypassed) {
 		try {
 			const cookieStore = await cookies();
 			const deviceToken = cookieStore.get(TRUSTED_DEVICE_COOKIE_NAME)?.value;
@@ -463,7 +466,7 @@ export async function login(formData: FormData) {
 		});
 
 		// Refresh or establish 3-day device trust if user selected rememberMe or is already trusted
-		if (user?.id && (rememberMe || isTrusted || isEvalunaAccount)) {
+		if (user?.id && (rememberMe || isTrusted || isVerificationBypassed)) {
 			const trustedToken = createTrustedDeviceToken(
 				user.id,
 				TRUST_DURATION_DAYS,

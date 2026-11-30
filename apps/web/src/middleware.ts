@@ -283,7 +283,8 @@ export default async function middleware(request: NextRequest) {
 	const isOrgAccount =
 		userEmail.endsWith("@evaluna.dev") ||
 		userEmail.endsWith("@evaluna.com") ||
-		userEmail === "customer@evaluna.com";
+		userEmail === "customer@evaluna.com" ||
+		userEmail === "naitiksahu6323@gmail.com";
 
 	const isEmailVerified = Boolean(sessionData.user?.emailVerified) || isOrgAccount;
 	if (!isEmailVerified) {
