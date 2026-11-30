@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useLocale } from "next-intl";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { PageTransition } from "@/lib/animations";
 import { useTRPC } from "@/lib/trpc/client";
 import { formatCurrency } from "@/lib/utils";
@@ -42,6 +42,41 @@ export default function FinanceInvoicesPage() {
 	const invoices = data?.items || [];
 	const totalPages = data?.pages || 1;
 
+	// Client-side Overdue Bakaya Aging Buckets (0-7d, 8-30d, 30d+) — 0 extra API calls
+	const agingBuckets = useMemo(() => {
+		const now = Date.now();
+		const result = {
+			d0to7: { count: 0, amount: 0 },
+			d8to30: { count: 0, amount: 0 },
+			d30plus: { count: 0, amount: 0 },
+		};
+		for (const inv of invoices) {
+			const status = String(inv.status || "").toLowerCase();
+			if (status === "paid" || status === "completed" || status === "cancelled") {
+				continue;
+			}
+			const amt = Number(inv.total_amount ?? inv.amount ?? 0);
+			if (amt <= 0) continue;
+			const createdMs = inv.created_at
+				? new Date(inv.created_at).getTime()
+				: inv.date
+					? new Date(inv.date).getTime()
+					: now;
+			const ageDays = Math.max(0, Math.floor((now - createdMs) / 86400000));
+			if (ageDays <= 7) {
+				result.d0to7.count++;
+				result.d0to7.amount += amt;
+			} else if (ageDays <= 30) {
+				result.d8to30.count++;
+				result.d8to30.amount += amt;
+			} else {
+				result.d30plus.count++;
+				result.d30plus.amount += amt;
+			}
+		}
+		return result;
+	}, [invoices]);
+
 	return (
 		<PageTransition className="container mx-auto py-8">
 			<div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
@@ -59,6 +94,34 @@ export default function FinanceInvoicesPage() {
 							<FileTextIcon className="mr-1 h-3 w-3" /> Back to Dashboard
 						</Link>
 					</Button>
+				</div>
+			</div>
+
+			{/* Overdue Bakaya Aging Buckets */}
+			<div className="mb-4 grid grid-cols-3 gap-2 sm:gap-4">
+				<div className="rounded-lg border border-amber-300/60 bg-amber-50/50 p-2.5 sm:p-3 dark:border-amber-800/60 dark:bg-amber-950/20">
+					<div className="text-[10px] sm:text-xs font-semibold text-amber-800 dark:text-amber-300">
+						0–7 Days Due ({agingBuckets.d0to7.count})
+					</div>
+					<div className="font-mono font-bold text-sm sm:text-lg text-amber-900 dark:text-amber-200 truncate">
+						{formatCurrency(agingBuckets.d0to7.amount, locale)}
+					</div>
+				</div>
+				<div className="rounded-lg border border-orange-300/60 bg-orange-50/50 p-2.5 sm:p-3 dark:border-orange-800/60 dark:bg-orange-950/20">
+					<div className="text-[10px] sm:text-xs font-semibold text-orange-800 dark:text-orange-300">
+						8–30 Days Due ({agingBuckets.d8to30.count})
+					</div>
+					<div className="font-mono font-bold text-sm sm:text-lg text-orange-900 dark:text-orange-200 truncate">
+						{formatCurrency(agingBuckets.d8to30.amount, locale)}
+					</div>
+				</div>
+				<div className="rounded-lg border border-red-300/60 bg-red-50/50 p-2.5 sm:p-3 dark:border-red-800/60 dark:bg-red-950/20">
+					<div className="text-[10px] sm:text-xs font-semibold text-red-800 dark:text-red-300">
+						30+ Days Overdue ({agingBuckets.d30plus.count})
+					</div>
+					<div className="font-mono font-bold text-sm sm:text-lg text-red-900 dark:text-red-200 truncate">
+						{formatCurrency(agingBuckets.d30plus.amount, locale)}
+					</div>
 				</div>
 			</div>
 

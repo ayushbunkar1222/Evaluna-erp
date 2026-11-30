@@ -9,6 +9,7 @@ import {
 	KeyRound,
 	Mail,
 	MapPin,
+	MessageCircle,
 	Phone,
 	ShieldCheck,
 	Wallet,
@@ -36,6 +37,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { trpc } from "@/lib/trpc/client";
+import { generateCustomerStatementWhatsAppLink } from "@/lib/whatsapp";
 
 export default function CustomerProfilePage() {
 	const { id } = useParams();
@@ -178,7 +180,26 @@ export default function CustomerProfilePage() {
 								{customer.marketing_opt_in ? "Opted In" : "Opted Out"}
 							</span>
 						</div>
-						<div className="pt-2">
+						<div className="pt-2 space-y-2">
+							{customer.phone && (
+								<Button
+									variant="outline"
+									size="sm"
+									className="w-full gap-2 border-green-500/40 bg-green-50/70 text-green-800 text-xs hover:bg-green-100 dark:bg-green-950/40 dark:text-green-300"
+									onClick={() => {
+										const url = generateCustomerStatementWhatsAppLink({
+											customerName: customer.name || "Customer",
+											customerPhone: customer.phone,
+											orders: customer.orders || [],
+											storeCredit: Number(customer.store_credit || 0),
+										});
+										window.open(url, "_blank", "noopener,noreferrer");
+									}}
+								>
+									<MessageCircle className="h-3.5 w-3.5 text-green-600" />
+									30-Day Statement (WhatsApp)
+								</Button>
+							)}
 							<Button
 								variant="secondary"
 								size="sm"

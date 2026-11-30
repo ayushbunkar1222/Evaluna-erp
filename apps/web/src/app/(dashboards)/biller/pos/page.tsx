@@ -8,10 +8,12 @@ import {
 	CardTitle,
 } from "@evaluna/ui/components/card";
 import { Input } from "@evaluna/ui/components/input";
-import { BarcodeIcon, CameraIcon, Loader2Icon } from "lucide-react";
-import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { BarcodeIcon, CameraIcon, Loader2Icon, PlusIcon, RotateCcwIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CameraBarcodeScannerModal } from "@/components/ui/CameraBarcodeScannerModal";
+import { VoiceSearchButton } from "@/components/ui/VoiceSearchButton";
 import { useTRPC } from "@/lib/trpc/client";
 import { formatCurrency } from "@/lib/utils";
 import { AddCustomerDialog } from "./add-customer-dialog";
@@ -25,7 +27,16 @@ export default function BillerPOSPage() {
 	const [showCheckoutDialog, setShowCheckoutDialog] = useState(false);
 	const [showCameraScanner, setShowCameraScanner] = useState(false);
 	const [isSearchingBarcode, setIsSearchingBarcode] = useState(false);
+	const [isRepeatingOrder, setIsRepeatingOrder] = useState(false);
 	const [barcodeInput, setBarcodeInput] = useState("");
+	const barcodeInputRef = useRef<HTMLInputElement | null>(null);
+
+	const { data: quickCatalog } = useQuery({
+		queryKey: ["biller", "quick-catalog"],
+		queryFn: () => trpc.pos.catalog.query(),
+		staleTime: 5 * 60 * 1000,
+		refetchOnWindowFocus: false,
+	});
 
 	const [customer, setCustomer] = useState<{ id: number; name: string } | null>(
 		null,
@@ -119,6 +130,75 @@ export default function BillerPOSPage() {
 		setBarcodeInput("");
 	};
 
+	const handleRepeatLastOrder = async () => {
+		if (!customer?.id || isRepeatingOrder) return;
+		setIsRepeatingOrder(true);
+		try {
+			const [last, catalogItems] = await Promise.all([
+				trpc.pos.lastCustomerOrder.query({ customerId: customer.id }),
+				trpc.pos.catalog.query(),
+			]);
+			if (!last || !last.items || last.items.length === 0) {
+				toast.info("No previous order found for this customer");
+				return;
+			}
+			const matchedItems: Array<{
+				id: number;
+				name: string;
+				price: number;
+				quantity: number;
+			}> = [];
+			for (const row of last.items) {
+				const prod = catalogItems.find((p: any) => p.id === row.productId);
+				if (prod) {
+					matchedItems.push({
+						id: prod.id,
+						name: prod.name,
+						price: Number(prod.price) || 0,
+						quantity: row.quantity,
+					});
+				}
+			}
+			if (matchedItems.length > 0) {
+				handleAddToCart(matchedItems);
+				toast.success(`Loaded ${matchedItems.length} item(s) from last bill (#${last.orderId})`);
+			} else {
+				toast.warning("Previous order items are unavailable in catalog");
+			}
+		} catch (err) {
+			console.error("Error repeating last order:", err);
+			toast.error("Failed to load last order");
+		} finally {
+			setIsRepeatingOrder(false);
+		}
+	};
+
+	const billerShortcutRef = useRef({
+		openCheckout: () => {},
+	});
+	billerShortcutRef.current.openCheckout = () => {
+		if (cart.length === 0) {
+			toast.error("Cart is empty");
+			return;
+		}
+		setShowCheckoutDialog(true);
+	};
+
+	useEffect(() => {
+		const onKeyDown = (e: KeyboardEvent) => {
+			if (e.key === "F2") {
+				e.preventDefault();
+				barcodeInputRef.current?.focus();
+				barcodeInputRef.current?.select();
+			} else if (e.key === "F8") {
+				e.preventDefault();
+				billerShortcutRef.current.openCheckout();
+			}
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, []);
+
 	const handleRemoveFromCart = (id: number) => {
 		setCart((prev) => prev.filter((item) => item.id !== id));
 	};
@@ -176,20 +256,66 @@ export default function BillerPOSPage() {
 				<div className="relative flex-1">
 					<BarcodeIcon className="absolute top-3 left-3 h-4 w-4 text-muted-foreground" />
 					<Input
-						placeholder="Scan barcode or type EAN/SKU number for instant billing..."
+						ref={barcodeInputRef}
+						placeholder="Scan barcode or type EAN/SKU number (F2)..."
 						className="pl-9 text-xs sm:text-sm"
 						value={barcodeInput}
 						onChange={(e) => setBarcodeInput(e.target.value)}
 					/>
 				</div>
-				<Button type="submit" disabled={isSearchingBarcode} variant="secondary" className="w-full sm:w-auto">
-					{isSearchingBarcode ? (
-						<Loader2Icon className="h-4 w-4 animate-spin" />
-					) : (
-						"Scan Item"
-					)}
-				</Button>
+				<div className="flex items-center gap-2">
+					<VoiceSearchButton
+						className="h-10 w-10 shrink-0 p-0"
+						onTranscript={(text) => {
+							setBarcodeInput(text);
+							handleCameraScanBarcode(text);
+						}}
+					/>
+					<Button type="submit" disabled={isSearchingBarcode} variant="secondary" className="flex-1 sm:w-auto">
+						{isSearchingBarcode ? (
+							<Loader2Icon className="h-4 w-4 animate-spin" />
+						) : (
+							"Scan Item"
+						)}
+					</Button>
+				</div>
 			</form>
+
+			{/* Top Fast-Moving Quick-Add Strip */}
+			{quickCatalog && quickCatalog.length > 0 && (
+				<div className="scrollbar-thin flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+					<span className="shrink-0 font-bold text-amber-600 dark:text-amber-400">
+						⚡ Quick Add:
+					</span>
+					{quickCatalog
+						.filter((p: any) => Number(p.qty_on_hand ?? 1) > 0)
+						.slice(0, 8)
+						.map((p: any) => (
+							<button
+								key={`biller-quick-${p.id}`}
+								type="button"
+								onClick={() => {
+									handleAddToCart([
+										{
+											id: p.id,
+											name: p.name,
+											price: Number(p.offerPrice || p.price) || 0,
+											quantity: 1,
+										},
+									]);
+									toast.success(`+1 ${p.name}`);
+								}}
+								className="shrink-0 inline-flex items-center gap-1 rounded-md border border-amber-300/60 bg-amber-50/60 px-2.5 py-1 font-medium text-amber-950 hover:bg-amber-100 active:scale-95 transition-all dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200"
+							>
+								<PlusIcon className="h-3 w-3 text-amber-600" />
+								<span className="max-w-[120px] truncate">{p.name}</span>
+								<span className="font-mono text-[10px] opacity-75">
+									₹{Number(p.offerPrice || p.price || 0).toFixed(0)}
+								</span>
+							</button>
+						))}
+				</div>
+			)}
 
 			<div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
 				{/* Customer Section */}
@@ -205,14 +331,29 @@ export default function BillerPOSPage() {
 									<div className="mt-0.5 text-muted-foreground text-xs">
 										ID: #{customer.id}
 									</div>
-									<Button
-										variant="outline"
-										size="sm"
-										className="mt-3"
-										onClick={() => setCustomer(null)}
-									>
-										Change Customer
-									</Button>
+									<div className="mt-3 flex flex-wrap gap-2">
+										<Button
+											variant="outline"
+											size="sm"
+											onClick={handleRepeatLastOrder}
+											disabled={isRepeatingOrder}
+											className="gap-1.5 border-blue-500/40 bg-blue-50/60 text-blue-800 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300"
+										>
+											{isRepeatingOrder ? (
+												<Loader2Icon className="h-3.5 w-3.5 animate-spin" />
+											) : (
+												<RotateCcwIcon className="h-3.5 w-3.5" />
+											)}
+											Repeat Last Order
+										</Button>
+										<Button
+											variant="outline"
+											size="sm"
+											onClick={() => setCustomer(null)}
+										>
+											Change Customer
+										</Button>
+									</div>
 								</div>
 							) : (
 								<Button

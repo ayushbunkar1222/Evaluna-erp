@@ -210,6 +210,28 @@ export default function PackerDashboard() {
 				/>
 
 				<MobileSection title="Packing Metrics">
+					{(() => {
+						const done = Number(stats?.packedToday || 0);
+						const open = Number(pendingPickLists?.length || stats?.pendingToPack || 0);
+						const totalShift = Math.max(done + open, 1);
+						const pct = Math.round((done / totalShift) * 100);
+						return (
+							<div className="mb-2.5 flex items-center gap-2.5 rounded-lg border border-blue-500/30 bg-blue-50/50 px-3 py-2 text-xs dark:bg-blue-950/20">
+								<span className="shrink-0 font-bold text-blue-800 dark:text-blue-300">
+									⚡ Shift Target:
+								</span>
+								<div className="h-2 flex-1 overflow-hidden rounded-full bg-blue-200/70 dark:bg-blue-900/50">
+									<div
+										className="h-full rounded-full bg-blue-600 transition-all"
+										style={{ width: `${pct}%` }}
+									/>
+								</div>
+								<span className="shrink-0 font-mono font-bold text-blue-800 dark:text-blue-300">
+									{done}/{totalShift} ({pct}%)
+								</span>
+							</div>
+						);
+					})()}
 					<MobileMetricGrid cols={2}>
 						<MobileMetricTile
 							label="Pending Pack"

@@ -39,6 +39,7 @@ import {
 	EyeIcon,
 	FilePenIcon,
 	KeyRound,
+	MessageCircle,
 	PlusCircle,
 	TrashIcon,
 	UserCheck,
@@ -48,6 +49,8 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { VoiceSearchButton } from "@/components/ui/VoiceSearchButton";
+import { generateDueReminderWhatsAppLink } from "@/lib/whatsapp";
 import { z } from "zod/v4";
 import { DeleteConfirmationDialog } from "@/components/delete-confirmation-dialog";
 import { PageTransition } from "@/lib/animations";
@@ -352,6 +355,20 @@ export default function CustomersPage() {
 		header: tc("actions"),
 		render: (row) => (
 			<TableActions>
+				{row.phone && (
+					<TableActionButton
+						onClick={() => {
+							const url = generateDueReminderWhatsAppLink({
+								customerName: row.name || "Customer",
+								customerPhone: row.phone,
+								balanceAmount: Number(row.store_credit || 0),
+							});
+							window.open(url, "_blank", "noopener,noreferrer");
+						}}
+						icon={<MessageCircle className="h-4 w-4 text-green-600" />}
+						label="WhatsApp"
+					/>
+				)}
 				<TableActionButton
 					onClick={() => openProvisionDialog(row)}
 					icon={<KeyRound className="h-4 w-4 text-primary" />}
@@ -418,23 +435,31 @@ export default function CustomersPage() {
 		<PageTransition>
 			<Card className="flex flex-col gap-4 p-3 sm:gap-6 sm:p-6">
 				<CardHeader className="p-0">
-					<SearchFilter
-						search={searchTerm}
-						onSearchChange={setSearchTerm}
-						searchPlaceholder={t("searchPlaceholder")}
-						filters={[
-							{
-								options: statusFilterOptions,
-								value: statusFilter,
-								onChange: setStatusFilter,
-							},
-						]}
-					>
-						<Button size="sm" onClick={openCreate}>
-							<PlusCircle className="mr-2 h-4 w-4" />
-							{t("addCustomer")}
-						</Button>
-					</SearchFilter>
+					<div className="flex items-start gap-2">
+						<div className="flex-1 min-w-0">
+							<SearchFilter
+								search={searchTerm}
+								onSearchChange={setSearchTerm}
+								searchPlaceholder={t("searchPlaceholder")}
+								filters={[
+									{
+										options: statusFilterOptions,
+										value: statusFilter,
+										onChange: setStatusFilter,
+									},
+								]}
+							>
+								<Button size="sm" onClick={openCreate}>
+									<PlusCircle className="mr-2 h-4 w-4" />
+									{t("addCustomer")}
+								</Button>
+							</SearchFilter>
+						</div>
+						<VoiceSearchButton
+							className="h-9 w-9 shrink-0 p-0"
+							onTranscript={(text) => setSearchTerm(text)}
+						/>
+					</div>
 				</CardHeader>
 				<CardContent className="p-0">
 					<DataTable

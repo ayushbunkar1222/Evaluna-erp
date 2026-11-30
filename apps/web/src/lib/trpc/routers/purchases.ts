@@ -10,7 +10,7 @@ import {
 	stockLedger,
 	suppliers,
 } from "@evaluna/db/schema";
-import { eq, inArray, sql } from "drizzle-orm";
+import { desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { purchaseSchema } from "@/lib/validation/purchase";
@@ -447,5 +447,34 @@ export const purchasesRouter = router({
 				.where(eq(purchaseItems.purchase_id, input.id));
 			await db.delete(purchases).where(eq(purchases.id, input.id));
 			return { id: input.id };
+		}),
+
+	getProductRateHistory: protectedProcedure
+		.input(z.object({ productId: z.number() }))
+		.query(async ({ input }) => {
+			const rows = await db
+				.select({
+					purchaseId: purchases.id,
+					poNumber: purchases.po_number,
+					createdAt: purchases.created_at,
+					supplierName: suppliers.name,
+					unitRate: purchaseItems.price,
+					quantity: purchaseItems.quantity,
+				})
+				.from(purchaseItems)
+				.innerJoin(purchases, eq(purchaseItems.purchase_id, purchases.id))
+				.leftJoin(suppliers, eq(purchases.supplier_id, suppliers.id))
+				.where(eq(purchaseItems.product_id, input.productId))
+				.orderBy(desc(purchases.created_at), desc(purchases.id))
+				.limit(3);
+
+			return rows.map((r) => ({
+				purchaseId: r.purchaseId,
+				poNumber: r.poNumber || `PO-${r.purchaseId}`,
+				createdAt: r.createdAt,
+				supplierName: r.supplierName || "Supplier",
+				unitRate: Number(r.unitRate || 0),
+				quantity: Number(r.quantity || 0),
+			}));
 		}),
 });

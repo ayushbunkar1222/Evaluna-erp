@@ -23,15 +23,22 @@ import {
 	MessageCircle,
 	Phone,
 	Printer,
+	QrCode,
 	RotateCcw,
 	ShoppingBag,
 	X,
 	XCircle,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useRef, useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+
+const UpiQrDialog = dynamic(
+	() => import("@/components/pos/UpiQrDialog").then((m) => m.UpiQrDialog),
+	{ ssr: false },
+);
 import { trpc } from "@/lib/trpc/client";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
@@ -267,7 +274,8 @@ export function SaleCompletionScreen({
 		setMounted(true);
 	}, []);
 	const receiptRef = useRef<HTMLDivElement>(null);
-	const [pageSize, setPageSize] = useState<"80mm" | "A4">("80mm");
+	const [pageSize, setPageSize] = useState<"58mm" | "80mm" | "A4">("80mm");
+	const [upiQrOpen, setUpiQrOpen] = useState(false);
 
 	const {
 		orderSubtotal,
@@ -302,13 +310,19 @@ export function SaleCompletionScreen({
 
 		// Inject only target content and style rules
 		const pageSizeStyle =
-			pageSize === "80mm"
+			pageSize === "58mm"
 				? `
+				@media print { size: 58mm 297mm; margin: 0; }
+				body { width: 58mm; margin: 0; padding: 2px; font-family: 'Courier New', monospace; font-size: 9.5px; color: #000; }
+				#printable-receipt { width: 58mm; margin: 0; padding: 0; }
+			`
+				: pageSize === "80mm"
+					? `
 				@media print { size: 80mm 297mm; margin: 0; }
 				body { width: 80mm; margin: 0; padding: 4px; font-family: sans-serif; font-size: 11px; color: #000; }
 				#printable-receipt { width: 80mm; margin: 0; padding: 0; }
 			`
-				: `
+					: `
 				@media print { size: A4 portrait; margin: 20mm; }
 				body { width: 100%; margin: 0; padding: 0; font-family: sans-serif; font-size: 13px; color: #000; }
 				#printable-receipt { width: 100%; margin: 0; padding: 0; }
@@ -487,7 +501,7 @@ export function SaleCompletionScreen({
 		printWindow.document.close();
 	};
 
-	const generateInvoicePdfBlob = async (overridePageSize?: "A4" | "80mm") => {
+	const generateInvoicePdfBlob = async (overridePageSize?: "A4" | "80mm" | "58mm") => {
 		const { pdf, Document, Page, Text, View, StyleSheet, Font, Image } =
 			await import("@react-pdf/renderer");
 
@@ -503,7 +517,7 @@ export function SaleCompletionScreen({
 		const activePageSize = overridePageSize || pageSize;
 		const isA4 = activePageSize === "A4";
 		const calculatedHeight =
-			activePageSize === "80mm"
+			!isA4
 				? Math.max(
 						140,
 						110 +
@@ -664,9 +678,11 @@ export function SaleCompletionScreen({
 			<Document>
 				<Page
 					size={
-						activePageSize === "80mm"
-							? [226.77, calculatedHeight * 2.834]
-							: "A4"
+						activePageSize === "58mm"
+							? [164.41, calculatedHeight * 2.834]
+							: activePageSize === "80mm"
+								? [226.77, calculatedHeight * 2.834]
+								: "A4"
 					}
 					style={styles.page}
 				>
@@ -1296,9 +1312,9 @@ export function SaleCompletionScreen({
 							padding: 0 !important;
 							border: none !important;
 							box-shadow: none !important;
-							width: ${pageSize === "A4" ? "210mm" : "80mm"} !important;
+							width: ${pageSize === "A4" ? "210mm" : pageSize === "58mm" ? "58mm" : "80mm"} !important;
 							${
-								pageSize === "80mm"
+								pageSize !== "A4"
 									? `
 								font-family: 'Courier New', Courier, monospace !important;
 								text-align: left !important;
@@ -1308,7 +1324,7 @@ export function SaleCompletionScreen({
 							}
 						}
 						${
-							pageSize === "80mm"
+							pageSize !== "A4"
 								? `
 							#printable-receipt * {
 								font-family: 'Courier New', Courier, monospace !important;
@@ -1341,7 +1357,7 @@ export function SaleCompletionScreen({
 						}
 						@page {
 							margin: ${pageSize === "A4" ? "5mm" : "0"};
-							size: ${pageSize === "A4" ? "A4 portrait" : "80mm 297mm"};
+							size: ${pageSize === "A4" ? "A4 portrait" : pageSize === "58mm" ? "58mm 297mm" : "80mm 297mm"};
 						}
 					}
 				`,
@@ -1391,13 +1407,24 @@ export function SaleCompletionScreen({
 							<button
 								type="button"
 								onClick={() => setPageSize("80mm")}
-								className={`flex-1 cursor-pointer rounded-md px-4 py-1.5 text-center font-bold text-xs transition-all sm:flex-none ${
+								className={`flex-1 cursor-pointer rounded-md px-3 py-1.5 text-center font-bold text-xs transition-all sm:flex-none ${
 									pageSize === "80mm"
 										? "bg-blue-800 text-white shadow-sm"
 										: "text-blue-300 hover:text-white"
 								}`}
 							>
 								80mm Thermal
+							</button>
+							<button
+								type="button"
+								onClick={() => setPageSize("58mm")}
+								className={`flex-1 cursor-pointer rounded-md px-3 py-1.5 text-center font-bold text-xs transition-all sm:flex-none ${
+									pageSize === "58mm"
+										? "bg-blue-800 text-white shadow-sm"
+										: "text-blue-300 hover:text-white"
+								}`}
+							>
+								58mm Mini
 							</button>
 						</div>
 
@@ -1442,13 +1469,20 @@ export function SaleCompletionScreen({
 									ref={receiptRef}
 									layout
 									animate={{
-										width: pageSize === "A4" ? "210mm" : "80mm",
+										width:
+											pageSize === "A4"
+												? "210mm"
+												: pageSize === "58mm"
+													? "58mm"
+													: "80mm",
 									}}
 									transition={{ type: "spring", stiffness: 300, damping: 30 }}
 									className={`paper-sheet mx-auto border border-slate-200 bg-white shadow-xl print:border-none print:shadow-none ${
 										pageSize === "A4"
 											? "p-[20mm] text-slate-800 text-sm"
-											: "p-4 font-mono text-[11px] text-black leading-tight"
+											: pageSize === "58mm"
+												? "p-2 font-mono text-[9.5px] text-black leading-tight"
+												: "p-4 font-mono text-[11px] text-black leading-tight"
 									}`}
 									style={{ color: "#000" }}
 								>
@@ -2042,6 +2076,21 @@ export function SaleCompletionScreen({
 								<MessageCircle className="h-4 w-4 text-green-600 dark:text-green-400" />
 								Send WhatsApp
 							</Button>
+							<Button
+								variant="outline"
+								className="w-full justify-start gap-2 border-slate-200 bg-white font-semibold text-slate-800 text-xs hover:bg-blue-50 hover:text-blue-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 dark:hover:text-white"
+								onClick={() => setUpiQrOpen(true)}
+							>
+								<QrCode className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+								Show UPI QR
+							</Button>
+							<UpiQrDialog
+								open={upiQrOpen}
+								onOpenChange={setUpiQrOpen}
+								amount={balanceDue > 0 ? balanceDue : grandTotal}
+								orderRef={`Bill #${order.id}`}
+								customerName={order.customerName}
+							/>
 							<Button
 								variant="outline"
 								className="w-full justify-start gap-2 border-slate-200 bg-white font-semibold text-slate-800 text-xs hover:bg-blue-50 hover:text-blue-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 dark:hover:text-white"

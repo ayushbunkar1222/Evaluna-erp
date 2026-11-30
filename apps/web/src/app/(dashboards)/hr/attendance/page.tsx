@@ -426,7 +426,13 @@ export default function HRAttendancePage() {
 					</div>
 				</Card>
 
-				<Card className="border-orange-200 bg-orange-50/60 p-3 shadow-xs dark:border-orange-900/40 dark:bg-orange-950/20">
+				<Card
+					onClick={() => setStatusFilter(statusFilter === "LATE" ? "all" : "LATE")}
+					className={`cursor-pointer border-orange-200 bg-orange-50/60 p-3 shadow-xs transition-all hover:bg-orange-100/70 dark:border-orange-900/40 dark:bg-orange-950/20 ${
+						statusFilter === "LATE" ? "ring-2 ring-orange-500" : ""
+					}`}
+					title="Click to filter Late Arrivals"
+				>
 					<div className="flex items-center justify-between">
 						<span className="font-semibold text-orange-700 text-xs dark:text-orange-400">
 							Late Arrival
@@ -450,7 +456,13 @@ export default function HRAttendancePage() {
 					</div>
 				</Card>
 
-				<Card className="border-red-200 bg-red-50/60 p-3 shadow-xs dark:border-red-900/40 dark:bg-red-950/20">
+				<Card
+					onClick={() => setStatusFilter(statusFilter === "ABSENT" ? "all" : "ABSENT")}
+					className={`cursor-pointer border-red-200 bg-red-50/60 p-3 shadow-xs transition-all hover:bg-red-100/70 dark:border-red-900/40 dark:bg-red-950/20 ${
+						statusFilter === "ABSENT" ? "ring-2 ring-red-500" : ""
+					}`}
+					title="Click to filter Absent staff"
+				>
 					<div className="flex items-center justify-between">
 						<span className="font-semibold text-red-700 text-xs dark:text-red-400">
 							Absent
@@ -639,31 +651,57 @@ export default function HRAttendancePage() {
 							</select>
 						</div>
 
-						<Button
-							variant="outline"
-							size="sm"
-							onClick={() =>
-								exportToCSV(
-									attendanceRecords.map((r: any) => ({
-										Employee: r.name,
-										Code: r.employeeCode,
-										Department: r.department,
-										Date: r.date,
-										Status: r.status,
-										CheckIn: r.checkInFormatted || "-",
-										CheckOut: r.checkOutFormatted || "-",
-										WorkingHours: r.workingHoursFormatted,
-										IsAdjusted: r.isAdjusted ? "YES" : "NO",
-										AdjustmentReason: r.adjustmentReason || "",
-									})),
-									`Attendance_Roll_${selectedDate}`,
-								)
-							}
-							className="h-9 shrink-0 text-xs"
-						>
-							<DownloadIcon className="mr-1.5 h-3.5 w-3.5 text-blue-600" />{" "}
-							Export Roll CSV
-						</Button>
+						<div className="flex flex-wrap items-center gap-2 shrink-0">
+							<Button
+								variant="outline"
+								size="sm"
+								onClick={() => {
+									const lateOrAbsent = attendanceRecords.filter(
+										(r: any) => r.status === "LATE" || r.status === "ABSENT",
+									);
+									exportToCSV(
+										lateOrAbsent.map((r: any) => ({
+											Employee: r.name,
+											Code: r.employeeCode,
+											Department: r.department,
+											Date: r.date,
+											Status: r.status,
+											CheckIn: r.checkInFormatted || "-",
+										})),
+										`Late_Absent_${selectedDate}`,
+									);
+								}}
+								className="h-9 shrink-0 border-orange-300 bg-orange-50/70 text-orange-800 text-xs hover:bg-orange-100 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-300"
+							>
+								<DownloadIcon className="mr-1.5 h-3.5 w-3.5 text-orange-600" />{" "}
+								Late/Absent CSV
+							</Button>
+							<Button
+								variant="outline"
+								size="sm"
+								onClick={() =>
+									exportToCSV(
+										attendanceRecords.map((r: any) => ({
+											Employee: r.name,
+											Code: r.employeeCode,
+											Department: r.department,
+											Date: r.date,
+											Status: r.status,
+											CheckIn: r.checkInFormatted || "-",
+											CheckOut: r.checkOutFormatted || "-",
+											WorkingHours: r.workingHoursFormatted,
+											IsAdjusted: r.isAdjusted ? "YES" : "NO",
+											AdjustmentReason: r.adjustmentReason || "",
+										})),
+										`Attendance_Roll_${selectedDate}`,
+									)
+								}
+								className="h-9 shrink-0 text-xs"
+							>
+								<DownloadIcon className="mr-1.5 h-3.5 w-3.5 text-blue-600" />{" "}
+								Export Roll CSV
+							</Button>
+						</div>
 					</div>
 
 					{/* Attendance Table */}

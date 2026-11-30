@@ -36,6 +36,7 @@ import {
 	DownloadIcon,
 	EyeIcon,
 	FileTextIcon,
+	HistoryIcon,
 	Loader2Icon,
 	PackageCheckIcon,
 	PackageIcon,
@@ -108,6 +109,20 @@ export default function ReceivingPage() {
 
 	// Details Modal State
 	const [detailsPO, setDetailsPO] = useState<any>(null);
+	const [rateHistoryProduct, setRateHistoryProduct] = useState<{
+		id: number;
+		name: string;
+	} | null>(null);
+
+	const { data: rateHistory = [], isLoading: loadingRateHistory } =
+		trpc.purchases.getProductRateHistory.useQuery(
+			{ productId: rateHistoryProduct?.id || 0 },
+			{
+				enabled: !!rateHistoryProduct,
+				staleTime: 5 * 60 * 1000,
+				refetchOnWindowFocus: false,
+			},
+		);
 	const [detailsItems, setDetailsItems] = useState<any[]>([]);
 	const [loadingDetails, setLoadingDetails] = useState(false);
 	const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
@@ -634,15 +649,31 @@ export default function ReceivingPage() {
 									{poItems.map((item) => (
 										<TableRow key={item.product_id}>
 											<TableCell className="max-w-[200px]">
-												<div className="flex flex-col">
+												<div className="flex flex-col gap-0.5">
 													<span className="truncate font-bold text-xs">
 														{item.product_name}
 													</span>
-													{item.product_sku && (
-														<span className="font-mono text-[10px] text-muted-foreground">
-															SKU: {item.product_sku}
-														</span>
-													)}
+													<div className="flex items-center gap-2">
+														{item.product_sku && (
+															<span className="font-mono text-[10px] text-muted-foreground">
+																SKU: {item.product_sku}
+															</span>
+														)}
+														<button
+															type="button"
+															onClick={() =>
+																setRateHistoryProduct({
+																	id: item.product_id,
+																	name: item.product_name,
+																})
+															}
+															className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-blue-600 hover:underline dark:text-blue-400"
+															title="View last 3 purchase rates"
+														>
+															<HistoryIcon className="h-3 w-3" />
+															Last 3 Rates
+														</button>
+													</div>
 												</div>
 											</TableCell>
 											<TableCell className="font-semibold text-xs">
@@ -826,6 +857,64 @@ export default function ReceivingPage() {
 							</Link>
 						</div>
 					</DialogFooter>
+				</DialogContent>
+			</Dialog>
+
+			{/* Last 3 Purchase Rates Modal (On-Demand, 0 Idle Compute) */}
+			<Dialog
+				open={!!rateHistoryProduct}
+				onOpenChange={(open) => {
+					if (!open) setRateHistoryProduct(null);
+				}}
+			>
+				<DialogContent className="sm:max-w-md">
+					<DialogHeader>
+						<DialogTitle className="flex items-center gap-2 text-base">
+							<HistoryIcon className="h-4 w-4 text-blue-600" />
+							Last 3 Purchase Rates
+						</DialogTitle>
+						<DialogDescription className="text-xs">
+							{rateHistoryProduct?.name}
+						</DialogDescription>
+					</DialogHeader>
+					{loadingRateHistory ? (
+						<div className="flex justify-center py-6">
+							<Loader2Icon className="h-5 w-5 animate-spin text-primary" />
+						</div>
+					) : rateHistory.length === 0 ? (
+						<p className="py-4 text-center text-xs text-muted-foreground">
+							No previous purchase rate history found for this item.
+						</p>
+					) : (
+						<div className="space-y-2">
+							{rateHistory.map((r: any, idx: number) => (
+								<div
+									key={`${r.purchaseId}-${idx}`}
+									className="flex items-center justify-between rounded-lg border bg-muted/20 p-2.5 text-xs"
+								>
+									<div>
+										<div className="font-semibold text-foreground">
+											{r.supplierName}
+										</div>
+										<div className="text-[11px] text-muted-foreground font-mono">
+											{r.poNumber} •{" "}
+											{r.createdAt
+												? new Date(r.createdAt).toLocaleDateString("en-IN")
+												: "—"}
+										</div>
+									</div>
+									<div className="text-right">
+										<div className="font-mono text-sm font-bold text-emerald-700 dark:text-emerald-400">
+											₹{Number(r.unitRate || 0).toFixed(2)}
+										</div>
+										<div className="text-[10px] text-muted-foreground">
+											{r.quantity} units
+										</div>
+									</div>
+								</div>
+							))}
+						</div>
+					)}
 				</DialogContent>
 			</Dialog>
 		</PageTransition>

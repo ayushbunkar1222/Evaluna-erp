@@ -37,6 +37,7 @@ import {
 } from "@/components/shared/mobile-dashboard";
 import { useTRPC } from "@/lib/trpc/client";
 import { formatCurrency } from "@/lib/utils";
+import { PwaCacheResetButton } from "@/components/shared/PwaCacheResetButton";
 
 export default function AdminDashboard() {
 	const trpc = useTRPC();
@@ -266,7 +267,8 @@ export default function AdminDashboard() {
 						Overview of company, employees, and system status
 					</p>
 				</div>
-				<div className="flex gap-1 sm:gap-2">
+				<div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+					<PwaCacheResetButton className="h-9" />
 					<Button variant="outline" className="text-xs shadow-sm sm:text-sm">
 						<ActivityIcon className="mr-2 h-4 w-4" /> Activity Log
 					</Button>

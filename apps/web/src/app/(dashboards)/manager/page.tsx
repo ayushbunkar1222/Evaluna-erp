@@ -19,6 +19,7 @@ import {
 	HistoryIcon,
 	IndianRupeeIcon,
 	Loader2Icon,
+	MessageCircleIcon,
 	PlayIcon,
 	TruckIcon,
 	UsersIcon,
@@ -27,6 +28,7 @@ import {
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
+import { generateDailyClosingWhatsAppLink } from "@/lib/whatsapp";
 import {
 	AnimatedCard,
 	PageTransition,
@@ -126,6 +128,34 @@ export default function ManagerDashboard() {
 		});
 	};
 
+	const handleBulkApproveAll = async () => {
+		if (pendingApprovals.length === 0) return;
+		const targets = pendingApprovals.slice(0, 10);
+		for (const app of targets) {
+			await reviewApprovalMutation.mutateAsync({
+				approvalId: app.id,
+				decision: "approved",
+			});
+		}
+		toast.success(`Approved ${targets.length} pending request(s)!`);
+	};
+
+	const openShiftHandoverWhatsApp = () => {
+		const pendingRoutes = (stats as any)?.pendingRoutesCount ?? 0;
+		const msg = [
+			`*Evaluna Shift Handover Summary*`,
+			`Pending Dispatch/Routes: ${pendingRoutes}`,
+			`Pending Approvals: ${pendingApprovals.length}`,
+			`Open Exceptions: ${exceptions.length}`,
+			`7d Revenue: ${formatCurrency(weeklySummary.revenue, locale)} (${weeklySummary.orders} orders)`,
+		].join("\n");
+		window.open(
+			`https://wa.me/?text=${encodeURIComponent(msg)}`,
+			"_blank",
+			"noopener,noreferrer",
+		);
+	};
+
 	const isPageLoading =
 		statsLoading || employeesLoading || approvalsLoading || exceptionsLoading;
 
@@ -146,11 +176,29 @@ export default function ManagerDashboard() {
 					subtitle={t("managerControlSub")}
 					icon={UsersIcon}
 					actions={
-						<Button size="sm" className="h-9 px-2.5 text-xs" asChild>
-							<Link href="/manager/tasks">
-								<PlayIcon className="mr-1 h-3.5 w-3.5" /> Task
-							</Link>
-						</Button>
+						<div className="flex items-center gap-1.5">
+							<Button
+								size="icon"
+								variant="outline"
+								className="h-9 w-9 border-green-500/40 bg-green-50/70 text-green-700 hover:bg-green-100 dark:bg-green-950/40 dark:text-green-300"
+								onClick={() => {
+									const url = generateDailyClosingWhatsAppLink({
+										title: "Evaluna Manager Summary",
+										revenue: weeklySummary.revenue || 0,
+										pendingCount: approvals.length + exceptions.length,
+									});
+									window.open(url, "_blank", "noopener,noreferrer");
+								}}
+								aria-label="Send Summary on WhatsApp"
+							>
+								<MessageCircleIcon className="h-4 w-4" />
+							</Button>
+							<Button size="sm" className="h-9 px-2.5 text-xs" asChild>
+								<Link href="/manager/tasks">
+									<PlayIcon className="mr-1 h-3.5 w-3.5" /> Task
+								</Link>
+							</Button>
+						</div>
 					}
 				/>
 
@@ -497,6 +545,29 @@ export default function ManagerDashboard() {
 						</Card>
 					)}
 
+					{/* Shift Handover Summary Card (1-Tap WhatsApp) */}
+					<Card className="border-emerald-300/60 bg-emerald-50/40 shadow-xs dark:border-emerald-900/50 dark:bg-emerald-950/20">
+						<CardContent className="flex flex-col items-start justify-between gap-3 p-4 sm:flex-row sm:items-center">
+							<div className="space-y-0.5">
+								<div className="font-bold text-sm text-emerald-900 dark:text-emerald-200">
+									Shift Handover Snapshot
+								</div>
+								<div className="text-xs text-emerald-800/80 dark:text-emerald-300/80">
+									Pending Routes: {(stats as any)?.pendingRoutesCount ?? 0} • Pending Approvals: {pendingApprovals.length} • Exceptions: {exceptions.length}
+								</div>
+							</div>
+							<Button
+								type="button"
+								size="sm"
+								onClick={openShiftHandoverWhatsApp}
+								className="gap-1.5 bg-green-600 text-white hover:bg-green-700 text-xs"
+							>
+								<MessageCircleIcon className="h-3.5 w-3.5" />
+								Send Shift Handover (WA)
+							</Button>
+						</CardContent>
+					</Card>
+
 					{/* Action Queue approvals */}
 					<Card className="shadow-sm">
 						<CardHeader className="flex flex-row items-center justify-between border-b pb-3">
@@ -509,15 +580,29 @@ export default function ManagerDashboard() {
 									{t("actionApprovalsInboxSub")}
 								</CardDescription>
 							</div>
-							<Button size="sm" variant="ghost" asChild>
-								<Link
-									href="/manager/approvals"
-									className="flex items-center font-semibold text-blue-600 text-xs"
-								>
-									{t("goToInbox")}{" "}
-									<ChevronRightIcon className="ml-0.5 h-4 w-4" />
-								</Link>
-							</Button>
+							<div className="flex items-center gap-1.5">
+								{pendingApprovals.length > 1 && (
+									<Button
+										size="sm"
+										variant="outline"
+										disabled={reviewApprovalMutation.isPending}
+										onClick={handleBulkApproveAll}
+										className="h-8 border-emerald-500/40 bg-emerald-50 text-emerald-700 text-xs hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300"
+									>
+										<CheckCircle2Icon className="mr-1 h-3.5 w-3.5" />
+										Approve All ({pendingApprovals.length})
+									</Button>
+								)}
+								<Button size="sm" variant="ghost" asChild>
+									<Link
+										href="/manager/approvals"
+										className="flex items-center font-semibold text-blue-600 text-xs"
+									>
+										{t("goToInbox")}{" "}
+										<ChevronRightIcon className="ml-0.5 h-4 w-4" />
+									</Link>
+								</Button>
+							</div>
 						</CardHeader>
 						<CardContent className="p-0">
 							{pendingApprovals.length > 0 ? (

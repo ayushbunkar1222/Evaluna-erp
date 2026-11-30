@@ -40,6 +40,7 @@ import {
 	Filter,
 	IndianRupee,
 	Loader2,
+	MessageCircle,
 	Printer,
 	Search,
 	ShieldCheck,
@@ -52,6 +53,7 @@ import { toast } from "sonner";
 import { useDebounce } from "@/hooks/use-debounce";
 import { PageTransition } from "@/lib/animations";
 import { useTRPC } from "@/lib/trpc/client";
+import { generatePayslipWhatsAppLink } from "@/lib/whatsapp";
 
 function formatINR(amount: number | string | null | undefined) {
 	const val = Number(amount || 0);
@@ -624,6 +626,28 @@ export default function HRPayslipsPage() {
 													<Download className="h-3.5 w-3.5" />
 													PDF
 												</Button>
+												<Button
+													type="button"
+													variant="outline"
+													size="sm"
+													onClick={() => {
+														const url = generatePayslipWhatsAppLink({
+															employeeName: p.employeeName || p.employee?.name || "Employee",
+															employeePhone: p.employeePhone || p.employee?.phone || p.phone || "",
+															month: p.monthName || p.month,
+															year: p.year,
+															grossSalary: Number(p.grossSalary || p.gross_salary || 0),
+															totalDeductions: Number(p.totalDeductions || p.total_deductions || 0),
+															netSalary: Number(p.netSalary || p.net_salary || 0),
+														});
+														window.open(url, "_blank", "noopener,noreferrer");
+													}}
+													className="h-8 gap-1 border-green-500/40 bg-green-50/70 text-green-700 text-xs hover:bg-green-100 dark:bg-green-950/40 dark:text-green-300"
+													title="Send Salary Slip on WhatsApp"
+												>
+													<MessageCircle className="h-3.5 w-3.5" />
+													WA
+												</Button>
 											</div>
 										</TableCell>
 									</TableRow>
@@ -807,6 +831,41 @@ export default function HRPayslipsPage() {
 									onClick={() => setIsPreviewOpen(false)}
 								>
 									Close
+								</Button>
+								<Button
+									type="button"
+									variant="outline"
+									onClick={() => {
+										const url = generatePayslipWhatsAppLink({
+											employeeName:
+												selectedPayslip.employeeName ||
+												selectedPayslip.employee?.name ||
+												"Employee",
+											employeePhone:
+												selectedPayslip.employeePhone ||
+												selectedPayslip.employee?.phone ||
+												selectedPayslip.phone ||
+												"",
+											month: selectedPayslip.monthName || selectedPayslip.month,
+											year: selectedPayslip.year,
+											grossSalary: Number(
+												selectedPayslip.grossSalary || selectedPayslip.gross_salary || 0,
+											),
+											totalDeductions: Number(
+												selectedPayslip.totalDeductions ||
+													selectedPayslip.total_deductions ||
+													0,
+											),
+											netSalary: Number(
+												selectedPayslip.netSalary || selectedPayslip.net_salary || 0,
+											),
+										});
+										window.open(url, "_blank", "noopener,noreferrer");
+									}}
+									className="gap-1.5 border-green-500/40 bg-green-50 text-green-800 hover:bg-green-100 dark:bg-green-950/40 dark:text-green-300"
+								>
+									<MessageCircle className="h-4 w-4 text-green-600" />
+									Send on WhatsApp
 								</Button>
 								<Button
 									onClick={() => handleDownloadPDF(selectedPayslip)}

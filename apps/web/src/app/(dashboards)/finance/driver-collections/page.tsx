@@ -58,9 +58,18 @@ import {
 	UserIcon,
 	WalletIcon,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { PageTransition, StaggerItem, StaggerList } from "@/lib/animations";
+
+const CashDenominationsModal = dynamic(
+	() =>
+		import("@/components/shared/CashDenominationsModal").then(
+			(m) => m.CashDenominationsModal,
+		),
+	{ ssr: false },
+);
 import { DateFilterBar } from "@/components/shared/filters/date-filter-bar";
 import { useTRPC } from "@/lib/trpc/client";
 import { formatCurrency } from "@/lib/utils";
@@ -91,6 +100,7 @@ export default function FinanceDriverCollectionsPage() {
 	const [methodFilter, setMethodFilter] = useState("all");
 	const [selectedCollection, setSelectedCollection] = useState<any>(null);
 	const [inspectTab, setInspectTab] = useState("bill2");
+	const [cashCounterOpen, setCashCounterOpen] = useState(false);
 
 	// Consolidate multi-method payments for the same customer delivery stop into one row
 	const groupedCollections = useMemo(() => {
@@ -299,19 +309,36 @@ export default function FinanceDriverCollectionsPage() {
 						{t("finance.routePaymentAuditLedger")}
 					</p>
 				</div>
-				<Button
-					variant="outline"
-					size="sm"
-					onClick={() => refetch()}
-					disabled={isFetching}
-					className="gap-2"
-				>
-					<RefreshCwIcon
-						className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`}
-					/>
-					{isFetching ? t("common.loading") : t("common.update")}
-				</Button>
+				<div className="flex items-center gap-2">
+					<Button
+						variant="outline"
+						size="sm"
+						onClick={() => setCashCounterOpen(true)}
+						className="gap-2 border-emerald-400/60 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300"
+					>
+						<Banknote className="h-4 w-4 text-emerald-600" />
+						Count Cash Notes
+					</Button>
+					<Button
+						variant="outline"
+						size="sm"
+						onClick={() => refetch()}
+						disabled={isFetching}
+						className="gap-2"
+					>
+						<RefreshCwIcon
+							className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`}
+						/>
+						{isFetching ? t("common.loading") : t("common.update")}
+					</Button>
+				</div>
 			</div>
+			<CashDenominationsModal
+				open={cashCounterOpen}
+				onOpenChange={setCashCounterOpen}
+				expectedAmount={totalCash}
+				title="Finance Cash Settlement Counter"
+			/>
 
 			{/* Metric Cards */}
 			<StaggerList className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" slow>

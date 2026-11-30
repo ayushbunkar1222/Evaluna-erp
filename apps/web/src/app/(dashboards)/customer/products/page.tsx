@@ -1,6 +1,7 @@
 "use client";
 
 import { optimizeCloudinaryUrl } from "@/lib/cloudinary-url";
+import { VoiceSearchButton } from "@/components/ui/VoiceSearchButton";
 import { Badge } from "@evaluna/ui/components/badge";
 import { Button } from "@evaluna/ui/components/button";
 import {
@@ -971,23 +972,30 @@ export default function CustomerProductsPage() {
 			>
 				<Card className="border-border/70 bg-card/90 shadow-xs backdrop-blur-md">
 					<CardContent className="flex flex-col gap-2.5 p-2.5 sm:flex-row sm:items-center sm:gap-3 sm:p-3">
-						<div className="relative flex-1 min-w-0">
-							<SearchIcon className="absolute top-2.5 left-3 h-4 w-4 text-muted-foreground" />
-							<Input
-								placeholder={t.searchPlaceholder}
-								value={search}
-								onChange={(e) => setSearch(e.target.value)}
-								className="pl-9 pr-8 text-xs sm:text-sm bg-muted/40 focus-visible:bg-background transition-colors"
+						<div className="flex flex-1 min-w-0 items-center gap-2">
+							<div className="relative flex-1 min-w-0">
+								<SearchIcon className="absolute top-2.5 left-3 h-4 w-4 text-muted-foreground" />
+								<Input
+									placeholder={t.searchPlaceholder}
+									value={search}
+									onChange={(e) => setSearch(e.target.value)}
+									className="pl-9 pr-8 text-xs sm:text-sm bg-muted/40 focus-visible:bg-background transition-colors"
+								/>
+								{search && (
+									<button
+										type="button"
+										onClick={() => setSearch("")}
+										className="absolute top-2.5 right-3 text-muted-foreground hover:text-foreground transition-colors"
+									>
+										<XIcon className="h-4 w-4" />
+									</button>
+								)}
+							</div>
+							<VoiceSearchButton
+								locale={locale}
+								className="h-9 w-9 shrink-0 p-0"
+								onTranscript={(text) => setSearch(text)}
 							/>
-							{search && (
-								<button
-									type="button"
-									onClick={() => setSearch("")}
-									className="absolute top-2.5 right-3 text-muted-foreground hover:text-foreground transition-colors"
-								>
-									<XIcon className="h-4 w-4" />
-								</button>
-							)}
 						</div>
 						<Select value={category} onValueChange={handleCategoryChange}>
 							<SelectTrigger className="w-full text-xs sm:w-[200px] sm:text-sm bg-muted/40 focus:bg-background">

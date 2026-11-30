@@ -33,6 +33,7 @@ import {
 	ArrowRightIcon,
 	BoxesIcon,
 	CalendarDaysIcon,
+	CameraIcon,
 	CheckCircle2Icon,
 	ChevronLeftIcon,
 	ChevronRightIcon,
@@ -64,7 +65,17 @@ import {
 	XCircleIcon,
 } from "lucide-react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useLocale, useTranslations } from "next-intl";
+import { VoiceSearchButton } from "@/components/ui/VoiceSearchButton";
+
+const CameraBarcodeScannerModal = dynamic(
+	() =>
+		import("@/components/ui/CameraBarcodeScannerModal").then(
+			(m) => m.CameraBarcodeScannerModal,
+		),
+	{ ssr: false },
+);
 import { useMemo, useRef, useState } from "react";
 import { useEffect } from "react";
 import { toast } from "sonner";
@@ -113,6 +124,7 @@ export default function StockPage() {
 
 	// Search, Category, and Status Filters
 	const [searchQuery, setSearchQuery] = useState("");
+	const [scannerOpen, setScannerOpen] = useState(false);
 	const [selectedCategory, setSelectedCategory] = useState("all");
 	const [statusFilter, setStatusFilter] = useState<
 		| "all"
@@ -1435,6 +1447,66 @@ export default function StockPage() {
 				</Card>
 			</div>
 
+			{/* Low-Stock & Expiry Quick Action Alert Bar */}
+			{(lowStockCount > 0 || outOfStockCount > 0) && (
+				<Card className="border-amber-300/70 bg-amber-50/50 shadow-xs dark:border-amber-800/60 dark:bg-amber-950/20">
+					<CardContent className="flex flex-col gap-2.5 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+						<div className="flex items-start sm:items-center gap-2.5">
+							<AlertTriangleIcon className="h-4 w-4 shrink-0 text-amber-600 mt-0.5 sm:mt-0" />
+							<div className="text-xs sm:text-sm">
+								<span className="font-bold text-amber-900 dark:text-amber-200">
+									Action Needed:
+								</span>{" "}
+								<span className="text-amber-800 dark:text-amber-300">
+									{lowStockCount} low-stock & {outOfStockCount} out-of-stock items detected.
+								</span>
+							</div>
+						</div>
+						<div className="flex flex-wrap items-center gap-2 shrink-0">
+							{lowStockCount > 0 && (
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									onClick={() => {
+										setStatusFilter(statusFilter === "low_stock" ? "all" : "low_stock");
+										setCurrentPage(1);
+									}}
+									className="h-8 border-amber-400/70 bg-white/80 text-amber-900 text-xs hover:bg-amber-100 dark:bg-amber-950/60 dark:text-amber-200"
+								>
+									<TrendingDownIcon className="mr-1 h-3.5 w-3.5 text-amber-600" />
+									Filter Low Stock ({lowStockCount})
+								</Button>
+							)}
+							<Link href="/dashboard/warehouse/batches">
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									className="h-8 border-blue-300 bg-white/80 text-blue-800 text-xs hover:bg-blue-50 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-200"
+								>
+									<CalendarDaysIcon className="mr-1 h-3.5 w-3.5 text-blue-600" />
+									Check Expiry Batches
+								</Button>
+							</Link>
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								onClick={() => {
+									setStatusFilter(statusFilter === "on_offer" ? "all" : "on_offer");
+									setCurrentPage(1);
+								}}
+								className="h-8 border-emerald-300 bg-white/80 text-emerald-800 text-xs hover:bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200"
+							>
+								<PercentIcon className="mr-1 h-3.5 w-3.5 text-emerald-600" />
+								Active Offers ({activeOffersCount})
+							</Button>
+						</div>
+					</CardContent>
+				</Card>
+			)}
+
 			{/* Day-Wise Costing & Rate Lock Filter Bar */}
 			<Card className="border-blue-200/80 bg-blue-50/40 shadow-xs dark:border-blue-900/60 dark:bg-blue-950/20">
 				<CardContent className="p-3.5">
@@ -1573,15 +1645,46 @@ export default function StockPage() {
 								</button>
 							)}
 						</div>
-						<Button
-							type="button"
-							onClick={() => setCurrentPage(1)}
-							className="h-10 px-5 gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs sm:text-sm shadow-xs shrink-0"
-						>
-							<SearchIcon className="h-4 w-4" />
-							<span>Search</span>
-						</Button>
+						<div className="flex items-center gap-2 shrink-0">
+							<VoiceSearchButton
+								locale={locale}
+								className="h-10 w-10 shrink-0 p-0"
+								onTranscript={(text) => {
+									setSearchQuery(text);
+									setCurrentPage(1);
+								}}
+							/>
+							<Button
+								type="button"
+								variant="outline"
+								onClick={() => setScannerOpen(true)}
+								className="h-10 px-3.5 gap-2 border-border font-medium text-xs sm:text-sm shrink-0"
+								title="Scan product barcode with camera"
+							>
+								<CameraIcon className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+								<span>Scan</span>
+							</Button>
+							<Button
+								type="button"
+								onClick={() => setCurrentPage(1)}
+								className="h-10 px-5 gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs sm:text-sm shadow-xs shrink-0"
+							>
+								<SearchIcon className="h-4 w-4" />
+								<span>Search</span>
+							</Button>
+						</div>
 					</div>
+					<CameraBarcodeScannerModal
+						open={scannerOpen}
+						onOpenChange={setScannerOpen}
+						onScan={(barcode) => {
+							setSearchQuery(barcode);
+							setCurrentPage(1);
+							toast.success(`Scanned barcode: ${barcode}`);
+						}}
+						title="Scan Stock Barcode"
+						description="Point your camera at a product barcode to filter warehouse stock."
+					/>
 
 					{/* Row 2: Category & Status Filters */}
 					<div className="flex flex-col gap-3 pt-2 border-t border-border/50 lg:flex-row lg:items-center lg:justify-between">

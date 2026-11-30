@@ -41,14 +41,21 @@ import {
 	User as UserIcon,
 	Utensils,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { SunlightModeToggle } from "@/components/ui/SunlightModeToggle";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
+
+const CommandPalette = dynamic(
+	() => import("@/components/layout/CommandPalette").then((m) => m.CommandPalette),
+	{ ssr: false },
+);
 import { LogoutModal } from "@/components/shared/logout-modal";
 import { useSession } from "@/hooks/use-session";
 import { authClient } from "@/lib/auth-client";
@@ -58,6 +65,7 @@ import {
 	type GeolocationProgress,
 } from "@/lib/geolocation";
 import { uploadMediaFile } from "@/lib/image-compression";
+import { getPendingOfflineQueueCount } from "@/lib/offline-db";
 import { trpc } from "@/lib/trpc/client";
 
 export function DashboardHeader({
@@ -165,6 +173,37 @@ export function DashboardHeader({
 			staleTime: 5 * 60 * 1000,
 			refetchOnWindowFocus: false,
 		});
+
+	// Client-side Offline Queue Badge & Auto-Retry Toast (0 server compute)
+	const [pendingOfflineCount, setPendingOfflineCount] = useState(0);
+	useEffect(() => {
+		let active = true;
+		const refreshOfflineCount = async () => {
+			const count = await getPendingOfflineQueueCount();
+			if (active) setPendingOfflineCount(count);
+			return count;
+		};
+		void refreshOfflineCount();
+
+		const handleOnline = async () => {
+			const count = await refreshOfflineCount();
+			if (count > 0) {
+				toast.info(`${count} offline bill(s)/stop(s) ready to sync`, {
+					action: {
+						label: "Sync Now",
+						onClick: () => router.push("/sync"),
+					},
+				});
+			}
+		};
+		window.addEventListener("online", handleOnline);
+		window.addEventListener("focus", refreshOfflineCount);
+		return () => {
+			active = false;
+			window.removeEventListener("online", handleOnline);
+			window.removeEventListener("focus", refreshOfflineCount);
+		};
+	}, [router]);
 
 	// Camera & GPS State for Production Attendance
 	const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -445,6 +484,24 @@ export function DashboardHeader({
 			<div className="flex-1 sm:hidden" /> {/* Spacer for mobile */}
 			{/* Action Controls */}
 			<div className="flex items-center gap-2">
+				{/* Global Quick Jump (Ctrl+K) */}
+				<CommandPalette />
+
+				{/* Offline Queue Pending Badge (0 server compute) */}
+				{pendingOfflineCount > 0 && (
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						onClick={() => router.push("/sync")}
+						className="h-8 gap-1 border-amber-400/70 bg-amber-50 px-2 font-bold text-amber-800 text-[11px] hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200"
+						title={`${pendingOfflineCount} offline bill(s)/record(s) pending sync`}
+					>
+						<span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
+						<span>{pendingOfflineCount} Offline</span>
+					</Button>
+				)}
+
 				{/* 3. Sync Button */}
 				<Button
 					variant="ghost"
@@ -519,6 +576,7 @@ export function DashboardHeader({
 				</DropdownMenu>
 
 				{/* 7. Theme & Language Selector */}
+				<SunlightModeToggle />
 				<ThemeToggle />
 				<LocaleSwitcher />
 

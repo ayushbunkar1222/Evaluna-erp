@@ -34,6 +34,7 @@ import {
 	ChevronLeftIcon,
 	ChevronRightIcon,
 	Loader2Icon,
+	MessageCircleIcon,
 	PlusIcon,
 	SearchIcon,
 	SparklesIcon,
@@ -43,6 +44,7 @@ import {
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { generatePurchaseOrderWhatsAppLink } from "@/lib/whatsapp";
 import { PageTransition } from "@/lib/animations";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -596,14 +598,41 @@ export default function PurchaseOrdersPage() {
 												</Badge>
 											</TableCell>
 											<TableCell className="text-right">
-												<Button
-													size="sm"
-													variant="ghost"
-													className="h-8 text-xs font-semibold hover:bg-muted"
-												>
-													View Items{" "}
-													<ChevronRightIcon className="ml-1 h-3.5 w-3.5" />
-												</Button>
+												<div className="flex items-center justify-end gap-1">
+													<Button
+														type="button"
+														size="sm"
+														variant="outline"
+														onClick={(e) => {
+															e.stopPropagation();
+															const sup = suppliersList?.find(
+																(s: any) =>
+																	s.id === po.supplier_id ||
+																	s.name === po.supplier_name,
+															);
+															const url = generatePurchaseOrderWhatsAppLink({
+																poNumber: po.po_number || `PO-#${po.id}`,
+																supplierName: po.supplier_name || "Supplier",
+																supplierPhone: (sup as any)?.phone || "",
+																totalAmount: Number(po.total_amount || 0),
+															});
+															window.open(url, "_blank", "noopener,noreferrer");
+														}}
+														className="h-8 gap-1 border-green-500/40 bg-green-50/70 px-2 text-green-700 text-xs hover:bg-green-100 dark:bg-green-950/40 dark:text-green-300"
+														title="Send PO to Supplier on WhatsApp"
+													>
+														<MessageCircleIcon className="h-3.5 w-3.5" />
+														WA
+													</Button>
+													<Button
+														size="sm"
+														variant="ghost"
+														className="h-8 text-xs font-semibold hover:bg-muted"
+													>
+														View Items{" "}
+														<ChevronRightIcon className="ml-1 h-3.5 w-3.5" />
+													</Button>
+												</div>
 											</TableCell>
 										</TableRow>
 									))}
@@ -1411,16 +1440,42 @@ export default function PurchaseOrdersPage() {
 
 					<DialogFooter className="flex flex-wrap items-center justify-between gap-2 sm:justify-between">
 						{selectedPO && (
-							<Button
-								variant="outline"
-								size="sm"
-								asChild
-								className="border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/10 text-xs"
-							>
-								<a href={`/procurement/incoming/${selectedPO.id}`}>
-									View Inbound Inspection / GRNs
-								</a>
-							</Button>
+							<div className="flex flex-wrap items-center gap-2">
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									onClick={() => {
+										const sup = suppliersList?.find(
+											(s: any) =>
+												s.id === selectedPO.supplier_id ||
+												s.name === selectedPO.supplier_name,
+										);
+										const url = generatePurchaseOrderWhatsAppLink({
+											poNumber: selectedPO.po_number || `PO-#${selectedPO.id}`,
+											supplierName: selectedPO.supplier_name || "Supplier",
+											supplierPhone: (sup as any)?.phone || "",
+											totalAmount: Number(selectedPO.total_amount || 0),
+											items: detailItems || [],
+										});
+										window.open(url, "_blank", "noopener,noreferrer");
+									}}
+									className="gap-1.5 border-green-500/40 bg-green-50 text-green-800 hover:bg-green-100 text-xs dark:bg-green-950/40 dark:text-green-300"
+								>
+									<MessageCircleIcon className="h-3.5 w-3.5 text-green-600" />
+									Send PO on WhatsApp
+								</Button>
+								<Button
+									variant="outline"
+									size="sm"
+									asChild
+									className="border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/10 text-xs"
+								>
+									<a href={`/procurement/incoming/${selectedPO.id}`}>
+										View Inbound Inspection / GRNs
+									</a>
+								</Button>
+							</div>
 						)}
 						<Button size="sm" onClick={() => setIsDetailModalOpen(false)}>
 							Close Order Details

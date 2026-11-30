@@ -5,6 +5,7 @@ import {
 	AlertCircle,
 	AlertTriangle,
 	Calendar,
+	Camera,
 	ChevronDown,
 	ChevronUp,
 	Clock,
@@ -19,6 +20,7 @@ import {
 	Percent,
 	Plus,
 	PlusCircle,
+	RotateCcw,
 	Route,
 	Search,
 	ShoppingCart,
@@ -30,6 +32,7 @@ import {
 	WifiOff,
 	X,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale } from "next-intl";
 import {
@@ -45,6 +48,15 @@ import { toast } from "sonner";
 import { PaymentModal } from "@/components/pos/payment-modal";
 import { SaleCompletionScreen } from "@/components/pos/SaleCompletionScreen";
 import { WarehouseOffersModal } from "@/components/pos/warehouse-offers-modal";
+import { VoiceSearchButton } from "@/components/ui/VoiceSearchButton";
+
+const CameraBarcodeScannerModal = dynamic(
+	() =>
+		import("@/components/ui/CameraBarcodeScannerModal").then(
+			(m) => m.CameraBarcodeScannerModal,
+		),
+	{ ssr: false },
+);
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -355,10 +367,16 @@ function POSContent() {
 	const [cart, setCart] = useState<any[]>([]);
 	const [search, setSearch] = useState("");
 	const [debouncedSearch, setDebouncedSearch] = useState("");
+	const [scannerOpen, setScannerOpen] = useState(false);
+	const [isRepeatingOrder, setIsRepeatingOrder] = useState(false);
+	const searchInputRef = useRef<HTMLInputElement | null>(null);
 	const [selectedCategory, setSelectedCategory] = useState<string>("all");
 	const [isOffline, setIsOffline] = useState(false);
 	const [customerModalOpen, setCustomerModalOpen] = useState(
-		() => typeof window !== "undefined" && !new URLSearchParams(window.location.search).get("resume"),
+		() =>
+			typeof window !== "undefined" &&
+			!new URLSearchParams(window.location.search).get("resume") &&
+			!new URLSearchParams(window.location.search).get("clone"),
 	);
 	const [paymentModalOpen, setPaymentModalOpen] = useState(false);
 	const [lastCompletedOrder, setLastCompletedOrder] = useState<any>(null);
@@ -447,6 +465,8 @@ function POSContent() {
 		? Number.parseInt(completedOrderIdParam, 10)
 		: null;
 	const resumeId = searchParams.get("resume");
+	const cloneId = searchParams.get("clone");
+	const sourceOrderId = resumeId || cloneId;
 	const returnUrlParam = searchParams.get("returnUrl");
 	const [activeReturnUrl, setActiveReturnUrl] = useState<string | null>(null);
 
@@ -471,8 +491,8 @@ function POSContent() {
 	);
 
 	const { data: resumeOrder } = trpc.orders.get.useQuery(
-		{ id: Number(resumeId) },
-		{ enabled: !!resumeId },
+		{ id: Number(sourceOrderId) },
+		{ enabled: !!sourceOrderId },
 	);
 
 	const { data: catalog, isLoading } = trpc.pos.catalog.useQuery(undefined, {
@@ -481,6 +501,23 @@ function POSContent() {
 		refetchOnWindowFocus: false,
 		refetchOnMount: false,
 	});
+
+	const { data: salesSummary } = trpc.orders.getDashboardSummary.useQuery(
+		undefined,
+		{
+			staleTime: 5 * 60 * 1000,
+			refetchOnWindowFocus: false,
+		},
+	);
+
+	const { data: selectedCustomerRecord } = trpc.customers.get.useQuery(
+		{ id: customerDetails?.customerId || 0 },
+		{
+			enabled: !!customerDetails?.customerId,
+			staleTime: 5 * 60 * 1000,
+			refetchOnWindowFocus: false,
+		},
+	);
 
 	const [effectiveCatalog, setEffectiveCatalog] = useState<any[]>([]);
 
@@ -1215,6 +1252,94 @@ function POSContent() {
 		setPaymentModalOpen(true);
 	};
 
+	const handleRepeatLastOrder = async () => {
+		if (!customerDetails?.customerId || isRepeatingOrder) return;
+		setIsRepeatingOrder(true);
+		try {
+			const last = await utils.pos.lastCustomerOrder.fetch({
+				customerId: customerDetails.customerId,
+			});
+			if (!last || !last.items || last.items.length === 0) {
+				toast.info(
+					locale === "hi"
+						? "इस ग्राहक का कोई पिछला ऑर्डर नहीं मिला"
+						: "No previous order found for this customer",
+				);
+				return;
+			}
+			let addedCount = 0;
+			for (const row of last.items) {
+				const matched = effectiveCatalog.find((p) => p.id === row.productId);
+				if (matched) {
+					addToCart(matched, row.quantity);
+					addedCount++;
+				}
+			}
+			if (addedCount > 0) {
+				toast.success(
+					locale === "hi"
+						? `पिछले बिल (#${last.orderId}) से ${addedCount} आइटम जोड़े गए`
+						: `Loaded ${addedCount} item(s) from last bill (#${last.orderId})`,
+				);
+			} else {
+				toast.warning(
+					locale === "hi"
+						? "पिछले ऑर्डर के आइटम अभी कैटलॉग में उपलब्ध नहीं हैं"
+						: "Previous order items are currently unavailable in catalog",
+				);
+			}
+		} catch (err) {
+			console.error("Failed to repeat last order:", err);
+			toast.error(
+				locale === "hi"
+					? "पिछला ऑर्डर लोड करने में समस्या हुई"
+					: "Failed to load last order",
+			);
+		} finally {
+			setIsRepeatingOrder(false);
+		}
+	};
+
+	// Desktop POS Keyboard Shortcuts: F2 = Focus Search, F4 = Hold Bill, F8 = Pay Now
+	const posShortcutRef = useRef({
+		handleCheckout: () => {},
+		handleHold: () => {},
+	});
+	posShortcutRef.current = {
+		handleCheckout,
+		handleHold: () => {
+			if (cart.length === 0 || suspendMutation.isPending) return;
+			suspendMutation.mutate({
+				customerId: customerDetails?.customerId,
+				items: cart,
+				total: total.toString(),
+				discountAmount: discountValue > 0 ? String(discountValue) : undefined,
+				discountReason: discountReason || undefined,
+				otherCharges:
+					extraChargesValue > 0 ? String(extraChargesValue) : undefined,
+				otherChargesReason: extraChargesReason || undefined,
+			} as any);
+		},
+	};
+
+	useEffect(() => {
+		const onKeyDown = (e: KeyboardEvent) => {
+			if (e.key === "F2") {
+				e.preventDefault();
+				searchInputRef.current?.focus();
+				searchInputRef.current?.select();
+			} else if (e.key === "F4") {
+				e.preventDefault();
+				posShortcutRef.current.handleHold();
+			} else if (e.key === "F8") {
+				e.preventDefault();
+				posShortcutRef.current.handleCheckout();
+			}
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, []);
+
 	const finalizeOrder = (
 		payments: any[],
 		customer?: {
@@ -1576,6 +1701,31 @@ function POSContent() {
 							)}
 						</Button>
 
+						{customerDetails?.customerId && (
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								onClick={handleRepeatLastOrder}
+								disabled={isRepeatingOrder}
+								className="h-8 shrink-0 gap-1 border-blue-500/40 bg-blue-50/60 font-semibold text-blue-800 text-xs hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300"
+								title={
+									locale === "hi"
+										? "इस ग्राहक का पिछला बिल 1 क्लिक में दोहराएं"
+										: "Repeat this customer's last bill in 1 click"
+								}
+							>
+								{isRepeatingOrder ? (
+									<Loader2 className="h-3.5 w-3.5 animate-spin" />
+								) : (
+									<RotateCcw className="h-3.5 w-3.5" />
+								)}
+								<span>
+									{locale === "hi" ? "पिछला बिल" : "Repeat Last"}
+								</span>
+							</Button>
+						)}
+
 						{/* Desktop Online / Offline status badge */}
 						<div className="hidden sm:flex items-center">
 							{isOffline ? (
@@ -1593,17 +1743,91 @@ function POSContent() {
 
 				{/* Search & Category Pills */}
 				<div className="mb-3 flex shrink-0 flex-col gap-2 sm:mb-4">
-					<div className="relative">
-						<Search className="absolute top-2.5 left-3 h-4 w-4 text-muted-foreground sm:top-3" />
-						<Input
-							type="text"
-							suppressHydrationWarning
-							placeholder={t.searchPlaceholder}
-							value={search}
-							onChange={(e) => setSearch(e.target.value)}
-							className="h-9 bg-background pl-9 text-xs sm:h-10 sm:text-sm"
+					{/* Salesman Daily Target Live Progress Bar */}
+					{salesSummary && (
+						<div className="flex items-center gap-3 rounded-lg border border-emerald-500/25 bg-emerald-50/40 px-3 py-1.5 text-[11px] dark:bg-emerald-950/20">
+							<span className="shrink-0 font-bold text-emerald-800 dark:text-emerald-300">
+								🎯 {locale === "hi" ? "आज का लक्ष्य:" : "Daily Target:"}
+							</span>
+							<div className="h-2 flex-1 overflow-hidden rounded-full bg-emerald-200/70 dark:bg-emerald-900/50">
+								<div
+									className="h-full rounded-full bg-emerald-600 transition-all duration-500"
+									style={{
+										width: `${Math.min(100, Math.max(0, Number(salesSummary.progress || 0)))}%`,
+									}}
+								/>
+							</div>
+							<span className="shrink-0 font-mono font-bold text-emerald-800 dark:text-emerald-300">
+								₹{Number(salesSummary.todaySales || 0).toLocaleString("en-IN")} / ₹
+								{Number(salesSummary.dailyGoal || 50000).toLocaleString("en-IN")} (
+								{salesSummary.progress || 0}%)
+							</span>
+						</div>
+					)}
+					<div className="flex items-center gap-2">
+						<div className="relative flex-1 min-w-0">
+							<Search className="absolute top-2.5 left-3 h-4 w-4 text-muted-foreground sm:top-3" />
+							<Input
+								ref={searchInputRef}
+								type="text"
+								suppressHydrationWarning
+								placeholder={`${t.searchPlaceholder} (F2)`}
+								value={search}
+								onChange={(e) => setSearch(e.target.value)}
+								className="h-9 bg-background pl-9 text-xs sm:h-10 sm:text-sm"
+							/>
+						</div>
+						<VoiceSearchButton
+							locale={locale}
+							onTranscript={(text) => setSearch(text)}
 						/>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onClick={() => setScannerOpen(true)}
+							className="h-9 sm:h-10 shrink-0 gap-1.5 px-2.5 sm:px-3"
+							title={locale === "hi" ? "कैमरा से बारकोड स्कैन करें" : "Scan Barcode with Camera"}
+						>
+							<Camera className="h-4 w-4 text-primary" />
+							<span className="hidden sm:inline text-xs font-medium">
+								{locale === "hi" ? "स्कैन" : "Scan"}
+							</span>
+						</Button>
 					</div>
+					<CameraBarcodeScannerModal
+						open={scannerOpen}
+						onOpenChange={setScannerOpen}
+						onScan={(barcode) => {
+							const matched = effectiveCatalog.find(
+								(p) =>
+									p.barcode === barcode ||
+									p.sku === barcode ||
+									String(p.id) === barcode,
+							);
+							if (matched) {
+								addToCart(matched, 1);
+								toast.success(
+									locale === "hi"
+										? `${getLocalizedProductName(matched.name, locale)} कार्ट में जोड़ा गया`
+										: `Added ${matched.name} to cart`,
+								);
+							} else {
+								setSearch(barcode);
+								toast.info(
+									locale === "hi"
+										? `बारकोड खोजा जा रहा है: ${barcode}`
+										: `Searching barcode: ${barcode}`,
+								);
+							}
+						}}
+						title={locale === "hi" ? "प्रोडक्ट बारकोड स्कैन करें" : "Scan Product Barcode"}
+						description={
+							locale === "hi"
+								? "कार्ट में तुरंत जोड़ने के लिए प्रोडक्ट के बारकोड पर कैमरा दिखाएं।"
+								: "Point your camera at a product barcode to add it directly to cart."
+						}
+					/>
 
 					{/* Category Quick Filter Chips */}
 					{categories.length > 0 && (
@@ -1637,6 +1861,41 @@ function POSContent() {
 									</button>
 								);
 							})}
+						</div>
+					)}
+
+					{/* Top Fast-Moving Quick-Add Strip (1-Tap Add, 0 API calls) */}
+					{effectiveCatalog.length > 0 && !debouncedSearch && (
+						<div className="scrollbar-thin flex items-center gap-1.5 overflow-x-auto pb-0.5 text-[11px]">
+							<span className="shrink-0 font-bold text-amber-600 dark:text-amber-400">
+								⚡ {locale === "hi" ? "त्वरित:" : "Quick:"}
+							</span>
+							{effectiveCatalog
+								.filter((p) => Number(p.qty_on_hand ?? 1) > 0)
+								.slice(0, 8)
+								.map((p) => (
+									<button
+										key={`quick-${p.id}`}
+										type="button"
+										onClick={() => {
+											addToCart(p, 1);
+											toast.success(
+												locale === "hi"
+													? `+1 ${getLocalizedProductName(p.name, locale)}`
+													: `+1 ${p.name}`,
+											);
+										}}
+										className="shrink-0 inline-flex items-center gap-1 rounded-md border border-amber-300/60 bg-amber-50/60 px-2 py-1 font-medium text-amber-950 hover:bg-amber-100 active:scale-95 transition-all dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200"
+									>
+										<Plus className="h-3 w-3 text-amber-600" />
+										<span className="max-w-[110px] truncate">
+											{getLocalizedProductName(p.name, locale)}
+										</span>
+										<span className="font-mono text-[10px] opacity-75">
+											₹{Number(p.offerPrice || p.price || 0).toFixed(0)}
+										</span>
+									</button>
+								))}
 						</div>
 					)}
 				</div>
@@ -2209,6 +2468,46 @@ function POSContent() {
 						{t.clear}
 					</Button>
 				</div>
+
+				{/* Customer Smart Credit / Bakaya Warning Banner */}
+				{customerDetails?.customerId &&
+					selectedCustomerRecord &&
+					Number(selectedCustomerRecord.store_credit || 0) !== 0 && (() => {
+						const creditVal = Number(selectedCustomerRecord.store_credit || 0);
+						const isDue = creditVal < 0;
+						const absVal = Math.abs(creditVal);
+						const isHighRisk = isDue && absVal >= 5000;
+						return (
+							<div
+								className={`mb-2 flex shrink-0 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs ${
+									isHighRisk
+										? "border-red-400 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200"
+										: isDue
+											? "border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+											: "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
+								}`}
+							>
+								<AlertTriangle
+									className={`h-4 w-4 shrink-0 ${
+										isHighRisk
+											? "text-red-600"
+											: isDue
+												? "text-amber-600"
+												: "text-emerald-600"
+									}`}
+								/>
+								<span className="font-semibold">
+									{isDue
+										? locale === "hi"
+											? `पिछला बकाया: ₹${absVal.toFixed(2)}${isHighRisk ? " (क्रेडिट सीमा से अधिक!)" : ""}`
+											: `Pending Due (Bakaya): ₹${absVal.toFixed(2)}${isHighRisk ? " — High Credit Alert!" : ""}`
+										: locale === "hi"
+											? `ग्राहक जमा (Store Credit): ₹${absVal.toFixed(2)}`
+											: `Available Store Credit: ₹${absVal.toFixed(2)}`}
+								</span>
+							</div>
+						);
+					})()}
 
 				{/* Active Customer & Route Banner */}
 				<div

@@ -19,7 +19,7 @@ import {
 	stockLedger,
 	transactions,
 } from "@evaluna/db/schema";
-import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { cachedQuery } from "@/lib/cache/redis-cache";
@@ -631,5 +631,44 @@ export const posRouter = router({
 					.where(eq(orders.id, input.orderId));
 			});
 			return { success: true };
+		}),
+
+	lastCustomerOrder: protectedProcedure
+		.input(z.object({ customerId: z.number() }))
+		.query(async ({ ctx, input }) => {
+			const [lastOrder] = await ctx.db
+				.select({
+					id: orders.id,
+					created_at: orders.created_at,
+				})
+				.from(orders)
+				.where(
+					and(
+						eq(orders.customer_id, input.customerId),
+						ne(orders.status, "cancelled"),
+						ne(orders.status, "suspended"),
+					),
+				)
+				.orderBy(desc(orders.created_at), desc(orders.id))
+				.limit(1);
+
+			if (!lastOrder) return null;
+
+			const items = await ctx.db
+				.select({
+					productId: orderItems.product_id,
+					quantity: orderItems.quantity,
+				})
+				.from(orderItems)
+				.where(eq(orderItems.order_id, lastOrder.id));
+
+			return {
+				orderId: lastOrder.id,
+				createdAt: lastOrder.created_at,
+				items: items.map((i) => ({
+					productId: i.productId,
+					quantity: Number(i.quantity) || 1,
+				})),
+			};
 		}),
 });

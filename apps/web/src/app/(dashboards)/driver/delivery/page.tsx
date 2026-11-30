@@ -1,6 +1,29 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { Badge } from "@evaluna/ui/components/badge";
+import { generateDeliveryReceiptWhatsAppLink } from "@/lib/whatsapp";
+
+const UpiQrDialog = dynamic(
+	() => import("@/components/pos/UpiQrDialog").then((m) => m.UpiQrDialog),
+	{ ssr: false },
+);
+
+const CashDenominationsModal = dynamic(
+	() =>
+		import("@/components/shared/CashDenominationsModal").then(
+			(m) => m.CashDenominationsModal,
+		),
+	{ ssr: false },
+);
+
+const DeliveryProofCapture = dynamic(
+	() =>
+		import("@/components/driver/DeliveryProofCapture").then(
+			(m) => m.DeliveryProofCapture,
+		),
+	{ ssr: false },
+);
 import { Button } from "@evaluna/ui/components/button";
 import {
 	Card,
@@ -24,6 +47,7 @@ import { Textarea } from "@evaluna/ui/components/textarea";
 import {
 	AlertTriangle,
 	ArrowLeft,
+	Banknote,
 	Check,
 	CheckCircle,
 	CheckSquare,
@@ -36,7 +60,9 @@ import {
 	IndianRupee,
 	Layers,
 	MapPin,
+	MessageCircle,
 	Minus,
+	Navigation,
 	Package,
 	Phone,
 	Plus,
@@ -271,6 +297,9 @@ export default function DriverLiveDeliveryPage() {
 		number | "all" | "van_stock"
 	>("all");
 	const [searchQuery, setSearchQuery] = useState("");
+	const [upiQrOpen, setUpiQrOpen] = useState(false);
+	const [cashCounterOpen, setCashCounterOpen] = useState(false);
+	const [deliveryProofUrl, setDeliveryProofUrl] = useState<string | null>(null);
 	const [collapsedOrders, setCollapsedOrders] = useState<Record<string, boolean>>(
 		{},
 	);
@@ -2028,13 +2057,30 @@ export default function DriverLiveDeliveryPage() {
 												</CardHeader>
 
 												<CardContent className="space-y-2.5 pb-4 text-sm">
-													{/* Address */}
-													{stop.address && (
-														<div className="flex items-start gap-2 text-gray-600 dark:text-gray-400">
-															<MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
-															<span className="text-xs leading-snug">
-																{stop.address}
-															</span>
+													{/* Address + 1-Tap Google Maps Navigation */}
+													{(stop.address || (stop.latitude && stop.longitude)) && (
+														<div className="flex items-start justify-between gap-2 text-gray-600 dark:text-gray-400">
+															<div className="flex items-start gap-2 min-w-0 flex-1">
+																<MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
+																<span className="text-xs leading-snug">
+																	{stop.address || `${stop.latitude}, ${stop.longitude}`}
+																</span>
+															</div>
+															<a
+																href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+																	stop.latitude && stop.longitude
+																		? `${stop.latitude},${stop.longitude}`
+																		: stop.address,
+																)}`}
+																target="_blank"
+																rel="noopener noreferrer"
+																onClick={(e) => e.stopPropagation()}
+																className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-blue-300 bg-blue-50 px-2 font-semibold text-[11px] text-blue-700 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300"
+																title="Navigate in Google Maps"
+															>
+																<Navigation className="h-3 w-3" />
+																{locale === "hi" ? "रास्ता" : "Navigate"}
+															</a>
 														</div>
 													)}
 													{/* Phone */}
@@ -2144,6 +2190,33 @@ export default function DriverLiveDeliveryPage() {
 																<CheckCircle className="h-4 w-4" />{" "}
 																{t("driver.handoverCompleted")}
 															</div>
+															{stop.phone && stop.phone !== "N/A" && (
+																<Button
+																	type="button"
+																	variant="outline"
+																	size="sm"
+																	className="border-green-500/40 bg-green-50/70 text-green-700 text-xs hover:bg-green-100 dark:bg-green-950/40 dark:text-green-300"
+																	title="Send Receipt on WhatsApp"
+																	onClick={() => {
+																		const orderLabel =
+																			stop.orders && stop.orders.length > 0
+																				? stop.orders.map((o: any) => `ORD-${o.id}`).join(", ")
+																				: typeof stop.orderId === "string" && stop.orderId.startsWith("ORD-")
+																					? stop.orderId
+																					: `ORD-${stop.orderId || stop.id}`;
+																		const url = generateDeliveryReceiptWhatsAppLink({
+																			customerName: stop.customerName || "Customer",
+																			customerPhone: stop.phone,
+																			orderLabel,
+																			totalAmount: Number(stop.amountToCollect || 0),
+																		});
+																		window.open(url, "_blank", "noopener,noreferrer");
+																	}}
+																>
+																	<MessageCircle className="h-3.5 w-3.5 mr-1" />
+																	WA
+																</Button>
+															)}
 															<Button
 																variant="outline"
 																size="sm"
@@ -3136,7 +3209,38 @@ export default function DriverLiveDeliveryPage() {
 											>
 												50/50 Split
 											</Button>
+											<Button
+												type="button"
+												variant="outline"
+												size="sm"
+												className="text-xs font-semibold h-8 border-purple-400/50 bg-purple-50/60 text-purple-800 hover:bg-purple-100 dark:bg-purple-950/40 dark:text-purple-200"
+												onClick={() => setUpiQrOpen(true)}
+												title="Show optional UPI QR for exact amount"
+											>
+												<QrCode className="mr-1 h-3.5 w-3.5 text-purple-600" /> QR
+											</Button>
 										</div>
+										<UpiQrDialog
+											open={upiQrOpen}
+											onOpenChange={setUpiQrOpen}
+											amount={onlineAmount > 0 ? onlineAmount : finalTotal}
+											orderRef={
+												activeStop?.orderId
+													? `${activeStop.orderId}`
+													: `Stop #${activeStop?.id || ""}`
+											}
+											customerName={activeStop?.customerName}
+										/>
+										<CashDenominationsModal
+											open={cashCounterOpen}
+											onOpenChange={setCashCounterOpen}
+											expectedAmount={Math.max(0, finalTotal - Number(onlineAmount || 0))}
+											onApply={(totalCash) => {
+												setCashAmount(totalCash);
+												toast.success(`Cash applied: ₹${totalCash.toLocaleString("en-IN")}`);
+											}}
+											title={locale === "hi" ? "नकद नोट गिनें (Cash Counter)" : "Driver Cash Notes Counter"}
+										/>
 
 										{/* Quick Short-Payment Mode Helper Buttons & Custom Amount Input */}
 										<div className="flex flex-wrap items-center gap-1.5 pt-1">
@@ -3203,9 +3307,20 @@ export default function DriverLiveDeliveryPage() {
 
 										<div className="grid grid-cols-2 gap-3 pt-1">
 											<div className="space-y-1">
-												<Label className="text-muted-foreground text-[11px] font-semibold">
-													{locale === "hi" ? "नकद प्राप्त (₹ Cash)" : "Cash Received (₹)"}
-												</Label>
+												<div className="flex items-center justify-between gap-1">
+													<Label className="text-muted-foreground text-[11px] font-semibold">
+														{locale === "hi" ? "नकद प्राप्त (₹ Cash)" : "Cash Received (₹)"}
+													</Label>
+													<button
+														type="button"
+														onClick={() => setCashCounterOpen(true)}
+														className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 hover:underline dark:text-emerald-400"
+														title="Count cash notes"
+													>
+														<Banknote className="h-3 w-3" />
+														{locale === "hi" ? "नोट गिनें" : "Count Notes"}
+													</button>
+												</div>
 												<Input
 													type="number"
 													value={cashAmount || ""}
@@ -3327,6 +3442,12 @@ export default function DriverLiveDeliveryPage() {
 											</div>
 										)}
 									</div>
+
+									<DeliveryProofCapture
+										value={deliveryProofUrl}
+										onChange={setDeliveryProofUrl}
+										locale={locale}
+									/>
 								</CardContent>
 
 								<CardFooter className="rounded-b-lg border-t bg-muted/20 p-4">

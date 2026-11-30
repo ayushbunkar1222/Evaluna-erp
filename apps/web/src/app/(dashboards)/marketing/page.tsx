@@ -19,6 +19,7 @@ import {
 	Calendar,
 	CheckCircle,
 	Clock,
+	Copy,
 	ExternalLink,
 	Eye,
 	Flame,
@@ -52,6 +53,12 @@ import { useTRPC } from "@/lib/trpc/client";
 
 export default function MarketingOverviewPage() {
 	const [timeRange, setTimeRange] = useState<"7d" | "30d" | "90d" | "6m">("30d");
+	const [broadcastPreset, setBroadcastPreset] = useState<
+		"festival" | "weekend" | "arrival"
+	>("festival");
+	const [customOfferText, setCustomOfferText] = useState(
+		"Special Wholesale Rates on Atta, Oil, Dal & FMCG Master Cases — Valid Today Only!",
+	);
 	const trpc = useTRPC();
 
 	const overviewQuery = trpc.instagram.getOverview.useQuery({
@@ -302,6 +309,97 @@ export default function MarketingOverviewPage() {
 					</div>
 				</div>
 			)}
+
+			{/* Festival / Offer WhatsApp Broadcast Template Builder (0 API Cost) */}
+			{(() => {
+				const templates = {
+					festival: `🎉 *Evaluna Festival Dhamaka Offer!* 🎉\n${customOfferText}\n\n📦 Direct Mill & Wholesale Pricing • Fast Delivery\n📲 Reply *ORDER* to book your stock today!`,
+					weekend: `🔥 *Evaluna Weekend Super Saver!* 🔥\n${customOfferText}\n\n✅ Extra Slab Discounts on Bulk Cartons\n🚚 Next-Morning Delivery Available!`,
+					arrival: `🆕 *Fresh Stock Arrived at Evaluna Hub!* 🆕\n${customOfferText}\n\n⚡ Limited Lot — Book early for best wholesale rates!`,
+				};
+				const generatedMsg = templates[broadcastPreset];
+				return (
+					<Card className="rounded-xl border-green-500/30 bg-green-50/30 shadow-xs dark:bg-green-950/15">
+						<CardHeader className="pb-2">
+							<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+								<div>
+									<CardTitle className="flex items-center gap-2 text-base">
+										<MessageCircle className="h-4 w-4 text-green-600" />
+										WhatsApp Offer Broadcast Builder
+									</CardTitle>
+									<CardDescription className="text-xs">
+										Instant zero-cost promo copy for retailers &amp; wholesale groups
+									</CardDescription>
+								</div>
+								<div className="flex flex-wrap gap-1.5">
+									{(
+										[
+											["festival", "Festival Offer"],
+											["weekend", "Weekend Deal"],
+											["arrival", "New Arrival"],
+										] as const
+									).map(([key, label]) => (
+										<Button
+											key={key}
+											type="button"
+											size="sm"
+											variant={broadcastPreset === key ? "default" : "outline"}
+											className="h-7 px-2.5 text-xs"
+											onClick={() => setBroadcastPreset(key)}
+										>
+											{label}
+										</Button>
+									))}
+								</div>
+							</div>
+						</CardHeader>
+						<CardContent className="space-y-2.5">
+							<input
+								type="text"
+								value={customOfferText}
+								onChange={(e) => setCustomOfferText(e.target.value)}
+								placeholder="Enter offer highlight..."
+								className="w-full rounded-md border bg-background px-3 py-1.5 text-xs"
+							/>
+							<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+								<p className="line-clamp-2 flex-1 rounded-md border bg-background/80 p-2 font-mono text-[11px] text-muted-foreground whitespace-pre-line">
+									{generatedMsg}
+								</p>
+								<div className="flex shrink-0 gap-2">
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										className="h-8 gap-1.5 text-xs"
+										onClick={() => {
+											navigator.clipboard?.writeText(generatedMsg);
+											toast.success("Broadcast message copied!");
+										}}
+									>
+										<Copy className="h-3.5 w-3.5" />
+										Copy
+									</Button>
+									<Button
+										type="button"
+										size="sm"
+										className="h-8 gap-1.5 bg-green-600 text-white text-xs hover:bg-green-700"
+										onClick={() => {
+											window.open(
+												`https://wa.me/?text=${encodeURIComponent(generatedMsg)}`,
+												"_blank",
+												"noopener,noreferrer",
+											);
+										}}
+									>
+										<Send className="h-3.5 w-3.5" />
+										Share WA
+									</Button>
+								</div>
+							</div>
+						</CardContent>
+					</Card>
+				);
+			})()}
 
 			{/* 12 Metric KPI Cards */}
 			<div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 sm:gap-4">

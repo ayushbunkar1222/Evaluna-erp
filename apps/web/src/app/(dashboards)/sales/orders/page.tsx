@@ -37,6 +37,7 @@ import {
 	BarChart3Icon,
 	CalendarDaysIcon,
 	CalendarIcon,
+	CopyIcon,
 	EyeIcon,
 	FilePenIcon,
 	PrinterIcon,
@@ -582,6 +583,19 @@ export default function OrdersPage() {
 						icon={<FilePenIcon className="h-4 w-4" />}
 						label={tc("edit")}
 					/>
+					<Button
+						size="icon"
+						variant="ghost"
+						className="text-blue-600 hover:bg-blue-50 hover:text-blue-700 dark:text-blue-400 dark:hover:bg-blue-950/40"
+						title={locale === "hi" ? "POS में क्लोन करें (Clone to POS)" : "Clone to POS"}
+						onClick={(e) => {
+							e.stopPropagation();
+							router.push(`/sales/pos?clone=${row.id}`);
+						}}
+					>
+						<CopyIcon className="h-4 w-4" />
+						<span className="sr-only">Clone to POS</span>
+					</Button>
 					<Button
 						size="icon"
 						variant="ghost"

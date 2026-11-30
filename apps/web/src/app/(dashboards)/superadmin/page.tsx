@@ -38,6 +38,7 @@ import {
 	MobileSection,
 } from "@/components/shared/mobile-dashboard";
 import { useTRPC } from "@/lib/trpc/client";
+import { PwaCacheResetButton } from "@/components/shared/PwaCacheResetButton";
 import { formatCurrency } from "@/lib/utils";
 
 export default function SuperAdminDashboard() {
@@ -161,7 +162,8 @@ export default function SuperAdminDashboard() {
 						{t("dashboardSub")}
 					</p>
 				</div>
-				<div className="flex gap-1 sm:gap-2">
+				<div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+					<PwaCacheResetButton className="h-9" />
 					<Button
 						variant="outline"
 						className="text-xs shadow-sm sm:text-sm"

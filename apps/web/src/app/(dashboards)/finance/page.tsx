@@ -20,12 +20,14 @@ import {
 	FileTextIcon,
 	FuelIcon,
 	IndianRupee,
+	MessageCircleIcon,
 	PlusCircle,
 	TrendingUpIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useLocale } from "next-intl";
 import { useState } from "react";
+import { generateDailyClosingWhatsAppLink } from "@/lib/whatsapp";
 import { QuickExpenseModal } from "@/components/finance/QuickExpenseModal";
 import { TransportFuelExpenseModal } from "@/components/finance/TransportFuelExpenseModal";
 import {
@@ -95,6 +97,25 @@ export default function FinanceDashboard() {
 					icon={IndianRupee}
 					actions={
 						<>
+							<Button
+								size="icon"
+								variant="outline"
+								onClick={() => {
+									const url = generateDailyClosingWhatsAppLink({
+										title: "Evaluna Finance Closing Summary",
+										revenue: stats?.monthlyRevenue || 0,
+										cashBalance: stats?.cashBalance ?? stats?.todaysCash ?? 0,
+										expenses: stats?.totalExpenses || 0,
+										netProfit: stats?.netProfit || 0,
+										pendingCount: stats?.unpaidInvoicesCount || 0,
+									});
+									window.open(url, "_blank", "noopener,noreferrer");
+								}}
+								className="h-9 w-9 border-green-500/40 bg-green-50/70 text-green-700 hover:bg-green-100 dark:bg-green-950/40 dark:text-green-300"
+								aria-label="Send Closing Report on WhatsApp"
+							>
+								<MessageCircleIcon className="h-4 w-4" />
+							</Button>
 							<Button
 								size="sm"
 								onClick={() => setFuelModalOpen(true)}
@@ -239,6 +260,24 @@ export default function FinanceDashboard() {
 					</p>
 				</div>
 				<div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+					<Button
+						variant="outline"
+						onClick={() => {
+							const url = generateDailyClosingWhatsAppLink({
+								title: "Evaluna Finance Closing Summary",
+								revenue: stats?.monthlyRevenue || 0,
+								cashBalance: stats?.cashBalance ?? stats?.todaysCash ?? 0,
+								expenses: stats?.totalExpenses || 0,
+								netProfit: stats?.netProfit || 0,
+								pendingCount: stats?.unpaidInvoicesCount || 0,
+							});
+							window.open(url, "_blank", "noopener,noreferrer");
+						}}
+						className="border-green-500/40 bg-green-50/70 font-semibold text-green-800 text-xs shadow-sm hover:bg-green-100 sm:text-sm dark:bg-green-950/40 dark:text-green-300"
+					>
+						<MessageCircleIcon className="mr-1.5 h-4 w-4 text-green-600" />
+						Closing Report (WA)
+					</Button>
 					<Button
 						onClick={() => setFuelModalOpen(true)}
 						className="bg-amber-600 font-semibold text-white text-xs shadow-sm hover:bg-amber-700 sm:text-sm"

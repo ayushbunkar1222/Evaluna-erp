@@ -158,6 +158,28 @@ export default function PickerDashboard() {
 				/>
 
 				<MobileSection title="Picking Summary">
+					{(() => {
+						const done = Number(stats?.completedCount || 0);
+						const open = Number(stats?.pendingCount || 0) + Number(stats?.inProgressCount || 0);
+						const totalShift = Math.max(done + open, 1);
+						const pct = Math.round((done / totalShift) * 100);
+						return (
+							<div className="mb-2.5 flex items-center gap-2.5 rounded-lg border border-emerald-500/30 bg-emerald-50/50 px-3 py-2 text-xs dark:bg-emerald-950/20">
+								<span className="shrink-0 font-bold text-emerald-800 dark:text-emerald-300">
+									⚡ Shift Target:
+								</span>
+								<div className="h-2 flex-1 overflow-hidden rounded-full bg-emerald-200/70 dark:bg-emerald-900/50">
+									<div
+										className="h-full rounded-full bg-emerald-600 transition-all"
+										style={{ width: `${pct}%` }}
+									/>
+								</div>
+								<span className="shrink-0 font-mono font-bold text-emerald-800 dark:text-emerald-300">
+									{done}/{totalShift} ({pct}%)
+								</span>
+							</div>
+						);
+					})()}
 					<MobileMetricGrid cols={2}>
 						<MobileMetricTile
 							label="Pending Lists"

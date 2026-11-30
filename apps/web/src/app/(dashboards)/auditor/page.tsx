@@ -12,11 +12,13 @@ import {
 	ClipboardCheckIcon,
 	ClipboardListIcon,
 	ClockIcon,
+	DownloadIcon,
 	EyeIcon,
 	FileBarChartIcon,
 	PackageIcon,
 	PlayIcon,
 	PlusIcon,
+	PrinterIcon,
 	RefreshCwIcon,
 	ShieldAlertIcon,
 	ShieldCheckIcon,
@@ -90,6 +92,31 @@ export default function AuditorDashboard() {
 	const completedCount = stats?.completedAudits ?? 0;
 	const varianceCount = stats?.varianceFound ?? 0;
 	const accuracyRate = stats?.accuracyRate ?? 100;
+
+	const handleExportAuditSnapshotCSV = () => {
+		const rows = audits || [];
+		const headers = ["Audit ID", "Title", "Branch", "Status", "Variances", "Created"];
+		const csvLines = [
+			headers.join(","),
+			...rows.map((a: any) =>
+				[
+					a.id,
+					`"${String(a.title || `Audit #${a.id}`).replace(/"/g, '""')}"`,
+					`"${String(a.branch_name || "Main").replace(/"/g, '""')}"`,
+					a.status || "pending",
+					a.variance_count ?? a.variances_count ?? 0,
+					a.created_at ? new Date(a.created_at).toISOString().split("T")[0] : "",
+				].join(","),
+			),
+		];
+		const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+		const url = URL.createObjectURL(blob);
+		const link = document.createElement("a");
+		link.href = url;
+		link.download = `Audit_Variance_Snapshot_${new Date().toISOString().split("T")[0]}.csv`;
+		link.click();
+		URL.revokeObjectURL(url);
+	};
 
 	return (
 		<PageTransition className="space-y-6">
@@ -226,6 +253,22 @@ export default function AuditorDashboard() {
 					</p>
 				</div>
 				<div className="flex flex-wrap items-center gap-2">
+					<Button
+						variant="outline"
+						size="sm"
+						onClick={handleExportAuditSnapshotCSV}
+						className="text-xs border-emerald-500/40 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300"
+					>
+						<DownloadIcon className="mr-1.5 h-3.5 w-3.5 text-emerald-600" /> Export Variance CSV
+					</Button>
+					<Button
+						variant="outline"
+						size="sm"
+						onClick={() => window.print()}
+						className="text-xs"
+					>
+						<PrinterIcon className="mr-1.5 h-3.5 w-3.5" /> Print
+					</Button>
 					<Button
 						variant="outline"
 						size="sm"

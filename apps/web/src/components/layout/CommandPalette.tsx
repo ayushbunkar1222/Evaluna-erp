@@ -40,56 +40,111 @@ export function CommandPalette() {
 		<>
 			<Button
 				variant="outline"
-				className="relative h-9 w-full justify-start text-muted-foreground text-sm sm:pr-12 md:w-40 lg:w-64"
+				className="relative h-8 w-8 justify-center p-0 text-muted-foreground text-sm sm:w-40 sm:justify-start sm:px-3 sm:pr-12 lg:w-56"
 				onClick={() => setOpen(true)}
+				title="Quick Jump (Ctrl+K)"
+				aria-label="Quick Jump (Ctrl+K)"
 			>
-				<Search className="mr-2 h-4 w-4" />
-				<span className="hidden lg:inline-flex">Search...</span>
-				<span className="inline-flex lg:hidden">Search...</span>
-				<kbd className="pointer-events-none absolute top-2 right-1.5 hidden h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-medium font-mono text-[10px] opacity-100 sm:flex">
-					<span className="text-xs">âŒ˜</span>K
+				<Search className="h-4 w-4 sm:mr-2 shrink-0" />
+				<span className="hidden sm:inline-flex truncate">Quick jump...</span>
+				<kbd className="pointer-events-none absolute top-1.5 right-1.5 hidden h-5 select-none items-center gap-0.5 rounded border bg-muted px-1.5 font-medium font-mono text-[10px] opacity-100 sm:flex">
+					Ctrl+K
 				</kbd>
 			</Button>
 			<CommandDialog open={open} onOpenChange={setOpen}>
-				<CommandInput placeholder="Type a command or search..." />
+				<CommandInput placeholder="Jump to any dashboard, POS, stock, orders..." />
 				<CommandList>
-					<CommandEmpty>No results found.</CommandEmpty>
-					<CommandGroup heading="Quick Actions">
+					<CommandEmpty>No matching page found.</CommandEmpty>
+					<CommandGroup heading="Sales & Billing">
 						<CommandItem
-							onSelect={() =>
-								runCommand(() => router.push("/manager/dashboard"))
-							}
+							onSelect={() => runCommand(() => router.push("/sales/pos"))}
 						>
-							Dashboard
+							Sales Point of Sale (POS)
 						</CommandItem>
 						<CommandItem
-							onSelect={() => runCommand(() => router.push("/manager/sales"))}
+							onSelect={() => runCommand(() => router.push("/sales/orders"))}
 						>
-							Sales
+							Sales Orders
 						</CommandItem>
 						<CommandItem
-							onSelect={() =>
-								runCommand(() => router.push("/manager/inventory"))
-							}
+							onSelect={() => runCommand(() => router.push("/sales/customers"))}
 						>
-							Inventory
+							Customers & Dues
+						</CommandItem>
+						<CommandItem
+							onSelect={() => runCommand(() => router.push("/biller/pos"))}
+						>
+							Biller POS
 						</CommandItem>
 					</CommandGroup>
 					<CommandSeparator />
-					<CommandGroup heading="Settings">
+					<CommandGroup heading="Warehouse & Delivery">
 						<CommandItem
 							onSelect={() =>
-								runCommand(() => router.push("/settings/profile"))
+								runCommand(() => router.push("/dashboard/warehouse/stock"))
 							}
 						>
+							Warehouse Stock
+						</CommandItem>
+						<CommandItem
+							onSelect={() =>
+								runCommand(() => router.push("/dashboard/warehouse/receiving"))
+							}
+						>
+							Warehouse Receiving
+						</CommandItem>
+						<CommandItem
+							onSelect={() => runCommand(() => router.push("/picker"))}
+						>
+							Picker Dashboard
+						</CommandItem>
+						<CommandItem
+							onSelect={() => runCommand(() => router.push("/packer"))}
+						>
+							Packer Dashboard
+						</CommandItem>
+						<CommandItem
+							onSelect={() => runCommand(() => router.push("/driver/delivery"))}
+						>
+							Driver Delivery
+						</CommandItem>
+					</CommandGroup>
+					<CommandSeparator />
+					<CommandGroup heading="Management & Finance">
+						<CommandItem
+							onSelect={() => runCommand(() => router.push("/manager"))}
+						>
+							Manager Dashboard
+						</CommandItem>
+						<CommandItem
+							onSelect={() => runCommand(() => router.push("/finance"))}
+						>
+							Finance Dashboard
+						</CommandItem>
+						<CommandItem
+							onSelect={() => runCommand(() => router.push("/hr"))}
+						>
+							HR & Payroll
+						</CommandItem>
+						<CommandItem
+							onSelect={() => runCommand(() => router.push("/admin"))}
+						>
+							Admin Dashboard
+						</CommandItem>
+					</CommandGroup>
+					<CommandSeparator />
+					<CommandGroup heading="Account">
+						<CommandItem
+							onSelect={() => runCommand(() => router.push("/profile"))}
+						>
 							Profile
-							<CommandShortcut>âŒ˜P</CommandShortcut>
+							<CommandShortcut>Ctrl+P</CommandShortcut>
 						</CommandItem>
 						<CommandItem
 							onSelect={() => runCommand(() => router.push("/settings"))}
 						>
 							Settings
-							<CommandShortcut>âŒ˜S</CommandShortcut>
+							<CommandShortcut>Ctrl+S</CommandShortcut>
 						</CommandItem>
 					</CommandGroup>
 				</CommandList>
