@@ -11,6 +11,7 @@ import {
 	CheckCircle2,
 	Clock,
 	Loader2,
+	LogOut,
 	Mail,
 	Send,
 } from "lucide-react";
@@ -38,9 +39,22 @@ function VerifyEmailContent() {
 	>(null);
 
 	const [isResending, setIsResending] = useState(false);
+	const [isLoggingOut, setIsLoggingOut] = useState(false);
 	const [resendSuccess, setResendSuccess] = useState(isSentParam);
 	const [resendError, setResendError] = useState<string | null>(null);
 	const [cooldown, setCooldown] = useState(0);
+
+	async function handleLogout() {
+		if (isLoggingOut) return;
+		setIsLoggingOut(true);
+		try {
+			await authClient.signOut();
+		} catch {
+			// Ignore signOut errors and still redirect to login
+		} finally {
+			window.location.href = "/login";
+		}
+	}
 
 	// Cooldown timer
 	useEffect(() => {
@@ -284,7 +298,7 @@ function VerifyEmailContent() {
 				)}
 			</CardContent>
 
-			<CardFooter className="flex flex-col items-center border-border/40 border-t py-4">
+			<CardFooter className="flex items-center justify-between gap-3 border-border/40 border-t py-4">
 				<Link
 					href="/login"
 					className="flex items-center gap-1.5 font-medium text-muted-foreground text-xs transition-colors hover:text-foreground sm:text-sm"
@@ -292,6 +306,21 @@ function VerifyEmailContent() {
 					<ArrowLeft className="h-3.5 w-3.5" />
 					<span>Back to Log in</span>
 				</Link>
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					onClick={handleLogout}
+					disabled={isLoggingOut}
+					className="gap-1.5 border-red-500/30 text-red-600 text-xs hover:bg-red-500/10 hover:text-red-700 sm:text-sm dark:text-red-400"
+				>
+					{isLoggingOut ? (
+						<Loader2 className="h-3.5 w-3.5 animate-spin" />
+					) : (
+						<LogOut className="h-3.5 w-3.5" />
+					)}
+					<span>{isLoggingOut ? "Logging out..." : "Log out"}</span>
+				</Button>
 			</CardFooter>
 		</Card>
 	);
