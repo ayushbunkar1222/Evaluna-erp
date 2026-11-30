@@ -1301,31 +1301,31 @@ export default function StockPage() {
 			</div>
 
 			{/* Metric Cards */}
-			<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+			<div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-5">
 				{/* Total Inventory Asset Cost */}
 				<Card
 					onClick={() => {
 						setStatusFilter("all");
 						setCurrentPage(1);
 					}}
-					className={`cursor-pointer border-border/60 bg-card/60 shadow-sm backdrop-blur-sm transition-all hover:bg-muted/40 ${
+					className={`min-w-0 overflow-hidden cursor-pointer border-border/60 bg-card/60 shadow-sm backdrop-blur-sm transition-all hover:bg-muted/40 ${
 						statusFilter === "all" ? "ring-2 ring-primary" : ""
 					}`}
 				>
-					<CardHeader className="pb-2">
-						<CardTitle className="font-bold text-slate-500 text-xs uppercase tracking-wider">
+					<CardHeader className="p-3 pb-1 sm:p-6 sm:pb-2">
+						<CardTitle className="truncate font-bold text-slate-500 text-[10px] sm:text-xs uppercase tracking-wider">
 							Total Inventory Value
 						</CardTitle>
 					</CardHeader>
-					<CardContent>
-						<div className="font-bold font-mono text-2xl text-slate-900 dark:text-slate-100">
+					<CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
+						<div className="truncate font-bold font-mono text-base sm:text-xl lg:text-2xl tabular-nums text-slate-900 dark:text-slate-100">
 							₹
 							{totalValuation.toLocaleString("en-IN", {
 								minimumFractionDigits: 2,
 								maximumFractionDigits: 2,
 							})}
 						</div>
-						<p className="mt-1 text-muted-foreground text-xs">
+						<p className="mt-0.5 sm:mt-1 truncate text-muted-foreground text-[10px] sm:text-xs">
 							Across {rawItems.length} warehouse items
 						</p>
 					</CardContent>
@@ -1337,20 +1337,20 @@ export default function StockPage() {
 						setStatusFilter(statusFilter === "in_stock" ? "all" : "in_stock");
 						setCurrentPage(1);
 					}}
-					className={`cursor-pointer border-border/60 bg-card/60 shadow-sm backdrop-blur-sm transition-all hover:bg-muted/40 ${
+					className={`min-w-0 overflow-hidden cursor-pointer border-border/60 bg-card/60 shadow-sm backdrop-blur-sm transition-all hover:bg-muted/40 ${
 						statusFilter === "in_stock" ? "ring-2 ring-emerald-500" : ""
 					}`}
 				>
-					<CardHeader className="pb-2">
-						<CardTitle className="font-bold text-slate-500 text-xs uppercase tracking-wider">
+					<CardHeader className="p-3 pb-1 sm:p-6 sm:pb-2">
+						<CardTitle className="truncate font-bold text-slate-500 text-[10px] sm:text-xs uppercase tracking-wider">
 							Stored Quantity Units
 						</CardTitle>
 					</CardHeader>
-					<CardContent>
-						<div className="font-bold font-mono text-2xl text-slate-900 dark:text-slate-100">
+					<CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
+						<div className="truncate font-bold font-mono text-base sm:text-xl lg:text-2xl tabular-nums text-slate-900 dark:text-slate-100">
 							{invLoading ? "..." : totalUnits.toLocaleString("en-IN")}
 						</div>
-						<p className="mt-1 text-muted-foreground text-xs">
+						<p className="mt-0.5 sm:mt-1 truncate text-muted-foreground text-[10px] sm:text-xs">
 							Physical count on bins
 						</p>
 					</CardContent>
@@ -1362,20 +1362,20 @@ export default function StockPage() {
 						setStatusFilter(statusFilter === "low_stock" ? "all" : "low_stock");
 						setCurrentPage(1);
 					}}
-					className={`cursor-pointer border-l-4 border-l-amber-500 shadow-sm transition-all hover:bg-muted/40 ${
+					className={`min-w-0 overflow-hidden cursor-pointer border-l-4 border-l-amber-500 shadow-sm transition-all hover:bg-muted/40 ${
 						statusFilter === "low_stock" ? "ring-2 ring-amber-500" : ""
 					}`}
 				>
-					<CardHeader className="pb-2">
-						<CardTitle className="font-bold text-slate-500 text-xs uppercase tracking-wider">
+					<CardHeader className="p-3 pb-1 sm:p-6 sm:pb-2">
+						<CardTitle className="truncate font-bold text-slate-500 text-[10px] sm:text-xs uppercase tracking-wider">
 							Low Stock Alerts
 						</CardTitle>
 					</CardHeader>
-					<CardContent>
-						<div className="font-bold font-mono text-2xl text-amber-600">
+					<CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
+						<div className="truncate font-bold font-mono text-base sm:text-xl lg:text-2xl tabular-nums text-amber-600">
 							{lowStockCount}
 						</div>
-						<p className="mt-1 text-muted-foreground text-xs">
+						<p className="mt-0.5 sm:mt-1 truncate text-muted-foreground text-[10px] sm:text-xs">
 							Stock ≤ 10 units
 						</p>
 					</CardContent>
@@ -1389,20 +1389,20 @@ export default function StockPage() {
 						);
 						setCurrentPage(1);
 					}}
-					className={`cursor-pointer border-l-4 border-l-red-500 shadow-sm transition-all hover:bg-muted/40 ${
+					className={`min-w-0 overflow-hidden cursor-pointer border-l-4 border-l-red-500 shadow-sm transition-all hover:bg-muted/40 ${
 						statusFilter === "out_of_stock" ? "ring-2 ring-red-500" : ""
 					}`}
 				>
-					<CardHeader className="pb-2">
-						<CardTitle className="font-bold text-slate-500 text-xs uppercase tracking-wider">
+					<CardHeader className="p-3 pb-1 sm:p-6 sm:pb-2">
+						<CardTitle className="truncate font-bold text-slate-500 text-[10px] sm:text-xs uppercase tracking-wider">
 							Out of Stock
 						</CardTitle>
 					</CardHeader>
-					<CardContent>
-						<div className="font-bold font-mono text-2xl text-red-500">
+					<CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
+						<div className="truncate font-bold font-mono text-base sm:text-xl lg:text-2xl tabular-nums text-red-500">
 							{outOfStockCount}
 						</div>
-						<p className="mt-1 text-muted-foreground text-xs">
+						<p className="mt-0.5 sm:mt-1 truncate text-muted-foreground text-[10px] sm:text-xs">
 							0 stock on hand
 						</p>
 					</CardContent>
@@ -1414,21 +1414,21 @@ export default function StockPage() {
 						setStatusFilter(statusFilter === "on_offer" ? "all" : "on_offer");
 						setCurrentPage(1);
 					}}
-					className={`cursor-pointer border-l-4 border-l-blue-500 shadow-sm transition-all hover:bg-muted/40 ${
+					className={`col-span-2 lg:col-span-1 min-w-0 overflow-hidden cursor-pointer border-l-4 border-l-blue-500 shadow-sm transition-all hover:bg-muted/40 ${
 						statusFilter === "on_offer" ? "ring-2 ring-blue-500" : ""
 					}`}
 				>
-					<CardHeader className="pb-2">
-						<CardTitle className="flex items-center justify-between font-bold text-slate-500 text-xs uppercase tracking-wider">
-							<span>Active Offers & Slabs</span>
-							<SparklesIcon className="h-3.5 w-3.5 text-blue-500" />
+					<CardHeader className="p-3 pb-1 sm:p-6 sm:pb-2">
+						<CardTitle className="flex items-center justify-between gap-1 font-bold text-slate-500 text-[10px] sm:text-xs uppercase tracking-wider">
+							<span className="truncate">Active Offers & Slabs</span>
+							<SparklesIcon className="h-3.5 w-3.5 shrink-0 text-blue-500" />
 						</CardTitle>
 					</CardHeader>
-					<CardContent>
-						<div className="font-bold font-mono text-2xl text-blue-600">
+					<CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
+						<div className="truncate font-bold font-mono text-base sm:text-xl lg:text-2xl tabular-nums text-blue-600">
 							{activeOffersCount}
 						</div>
-						<p className="mt-1 text-muted-foreground text-xs">
+						<p className="mt-0.5 sm:mt-1 truncate text-muted-foreground text-[10px] sm:text-xs">
 							Live discounts & volume slabs
 						</p>
 					</CardContent>

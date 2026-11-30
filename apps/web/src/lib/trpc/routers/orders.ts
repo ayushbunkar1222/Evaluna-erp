@@ -942,6 +942,7 @@ export const ordersRouter = router({
 						reference_id: orderData.id,
 						status: "pending",
 						priority: "normal",
+						created_at: orderData.created_at || new Date(),
 					})
 					.returning();
 
@@ -1091,6 +1092,7 @@ export const ordersRouter = router({
 							reference_id: updated.id,
 							status: "pending",
 							priority: "normal",
+							created_at: updated.created_at || new Date(),
 						})
 						.returning();
 

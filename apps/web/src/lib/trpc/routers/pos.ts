@@ -417,6 +417,7 @@ export const posRouter = router({
 						reference_id: order.id,
 						status: "pending",
 						priority: "normal",
+						created_at: order.created_at || createdAtDate || new Date(),
 					})
 					.returning();
 

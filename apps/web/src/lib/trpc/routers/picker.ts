@@ -114,6 +114,7 @@ export const pickerRouter = router({
 							order_id: pickLists.order_id,
 							status: pickLists.status,
 							created_at: pickLists.created_at,
+							order_created_at: orders.created_at,
 							items_count: sql<number>`coalesce(sum(${pickListItems.quantity_ordered}), 0)::int`,
 							customer_name: customers.name,
 						})
@@ -130,10 +131,11 @@ export const pickerRouter = router({
 							pickLists.order_id,
 							pickLists.status,
 							pickLists.created_at,
+							orders.created_at,
 							customers.name,
 						)
-						.orderBy(desc(pickLists.created_at))
-						.limit(5),
+						.orderBy(desc(sql`coalesce(${orders.created_at}, ${pickLists.created_at})`))
+						.limit(20),
 				]);
 
 				const totalItemsPicked = Number(itemsPickedRow?.total || 0);
@@ -145,19 +147,22 @@ export const pickerRouter = router({
 					exceptions: 0,
 					totalItemsPicked,
 					pickAccuracy: 100,
-					recentTasks: (recent || []).map((r: any) => ({
-						id: `PL-${r.id}`,
-						numericId: r.id,
-						order: `ORD-${r.order_id}`,
-						customerName: r.customer_name || "N/A",
-						items: Number(r.items_count || 0),
-						area: "Warehouse",
-						status: r.status ?? "pending",
-						created_at: r.created_at,
-						time: r.created_at
-							? new Date(r.created_at).toLocaleTimeString()
-							: "",
-					})),
+					recentTasks: (recent || []).map((r: any) => {
+						const effectiveDate = r.order_created_at || r.created_at;
+						return {
+							id: `PL-${r.id}`,
+							numericId: r.id,
+							order: `ORD-${r.order_id}`,
+							customerName: r.customer_name || "N/A",
+							items: Number(r.items_count || 0),
+							area: "Warehouse",
+							status: r.status ?? "pending",
+							created_at: effectiveDate,
+							time: effectiveDate
+								? new Date(effectiveDate).toLocaleTimeString()
+								: "",
+						};
+					}),
 				};
 			} catch (err) {
 				console.warn(
@@ -942,10 +947,12 @@ export const pickerRouter = router({
 				inArray(pickLists.status, ["pending", "assigned"]),
 			];
 
+			let filterStart: Date | null = null;
+			let filterEnd: Date | null = null;
 			if (input?.datePreset && input.datePreset !== "all") {
 				const now = new Date();
 				if (input.datePreset === "today") {
-					const s = new Date(
+					filterStart = new Date(
 						now.getFullYear(),
 						now.getMonth(),
 						now.getDate(),
@@ -953,7 +960,7 @@ export const pickerRouter = router({
 						0,
 						0,
 					);
-					const e = new Date(
+					filterEnd = new Date(
 						now.getFullYear(),
 						now.getMonth(),
 						now.getDate(),
@@ -961,15 +968,11 @@ export const pickerRouter = router({
 						59,
 						59,
 						999,
-					);
-					conditions.push(
-						gte(pickLists.created_at, s),
-						lte(pickLists.created_at, e),
 					);
 				} else if (input.datePreset === "yesterday") {
 					const y = new Date(now);
 					y.setDate(y.getDate() - 1);
-					const s = new Date(
+					filterStart = new Date(
 						y.getFullYear(),
 						y.getMonth(),
 						y.getDate(),
@@ -977,7 +980,7 @@ export const pickerRouter = router({
 						0,
 						0,
 					);
-					const e = new Date(
+					filterEnd = new Date(
 						y.getFullYear(),
 						y.getMonth(),
 						y.getDate(),
@@ -986,15 +989,11 @@ export const pickerRouter = router({
 						59,
 						999,
 					);
-					conditions.push(
-						gte(pickLists.created_at, s),
-						lte(pickLists.created_at, e),
-					);
 				} else if (input.datePreset === "custom" && input.date) {
 					const parts = input.date.split("-").map(Number);
 					if (parts.length === 3) {
-						const s = new Date(parts[0], parts[1] - 1, parts[2], 0, 0, 0);
-						const e = new Date(
+						filterStart = new Date(parts[0], parts[1] - 1, parts[2], 0, 0, 0);
+						filterEnd = new Date(
 							parts[0],
 							parts[1] - 1,
 							parts[2],
@@ -1002,10 +1001,6 @@ export const pickerRouter = router({
 							59,
 							59,
 							999,
-						);
-						conditions.push(
-							gte(pickLists.created_at, s),
-							lte(pickLists.created_at, e),
 						);
 					}
 				}
@@ -1063,12 +1058,14 @@ export const pickerRouter = router({
 
 				let customerName = "N/A";
 				let routeName = "N/A";
+				let orderCreatedAt: Date | string | null = null;
 				if (r.order_id) {
 					try {
 						const [ord] = await db
 							.select({
 								customer_id: orders.customer_id,
 								customerName: customers.name,
+								orderCreatedAt: orders.created_at,
 							})
 							.from(orders)
 							.leftJoin(customers, eq(orders.customer_id, customers.id))
@@ -1076,6 +1073,9 @@ export const pickerRouter = router({
 							.limit(1);
 						if (ord?.customerName) {
 							customerName = ord.customerName;
+						}
+						if (ord?.orderCreatedAt) {
+							orderCreatedAt = ord.orderCreatedAt;
 						}
 						if (ord?.customer_id) {
 							const [rStop] = await db
@@ -1094,6 +1094,14 @@ export const pickerRouter = router({
 					} catch (e) {}
 				}
 
+				const effectiveCreatedAt = orderCreatedAt || r.created_at;
+				if (filterStart && filterEnd && effectiveCreatedAt) {
+					const effTime = new Date(effectiveCreatedAt).getTime();
+					if (effTime < filterStart.getTime() || effTime > filterEnd.getTime()) {
+						continue;
+					}
+				}
+
 				historyItems.push({
 					id: r.id,
 					queue_no: historyItems.length + 1,
@@ -1106,9 +1114,9 @@ export const pickerRouter = router({
 					is_assigned: Boolean(r.assignedTo),
 					customerName,
 					routeName,
-					created_at: r.created_at,
-					waiting_since: r.created_at
-						? new Date(r.created_at).toLocaleTimeString("en-US", {
+					created_at: effectiveCreatedAt,
+					waiting_since: effectiveCreatedAt
+						? new Date(effectiveCreatedAt).toLocaleTimeString("en-US", {
 								hour: "2-digit",
 								minute: "2-digit",
 								second: "2-digit",
