@@ -40,6 +40,7 @@ import {
 	FilePenIcon,
 	KeyRound,
 	MessageCircle,
+	Phone,
 	PlusCircle,
 	TrashIcon,
 	UserCheck,
@@ -356,18 +357,27 @@ export default function CustomersPage() {
 		render: (row) => (
 			<TableActions>
 				{row.phone && (
-					<TableActionButton
-						onClick={() => {
-							const url = generateDueReminderWhatsAppLink({
-								customerName: row.name || "Customer",
-								customerPhone: row.phone,
-								balanceAmount: Number(row.store_credit || 0),
-							});
-							window.open(url, "_blank", "noopener,noreferrer");
-						}}
-						icon={<MessageCircle className="h-4 w-4 text-green-600" />}
-						label="WhatsApp"
-					/>
+					<>
+						<TableActionButton
+							onClick={() => {
+								window.location.href = `tel:${String(row.phone).replace(/\s+/g, "")}`;
+							}}
+							icon={<Phone className="h-4 w-4 text-blue-600" />}
+							label="Call"
+						/>
+						<TableActionButton
+							onClick={() => {
+								const url = generateDueReminderWhatsAppLink({
+									customerName: row.name || "Customer",
+									customerPhone: row.phone,
+									balanceAmount: Number(row.store_credit || 0),
+								});
+								window.open(url, "_blank", "noopener,noreferrer");
+							}}
+							icon={<MessageCircle className="h-4 w-4 text-green-600" />}
+							label="WhatsApp"
+						/>
+					</>
 				)}
 				<TableActionButton
 					onClick={() => openProvisionDialog(row)}

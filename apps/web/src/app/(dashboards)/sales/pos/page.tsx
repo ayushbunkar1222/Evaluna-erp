@@ -79,6 +79,7 @@ import {
 	StaggerList,
 } from "@/lib/animations";
 import { offlineDb, queueOfflineOrder } from "@/lib/offline-db";
+import { playScanBeep } from "@/lib/sound-feedback";
 import { trpc } from "@/lib/trpc/client";
 import { calculateEffectivePrice, findMatchingSlab, getOfferCountdown, isQuantityInSlab, type PricingSlab } from "@/lib/pricing/slab-pricing";
 
@@ -370,6 +371,15 @@ function POSContent() {
 	const [scannerOpen, setScannerOpen] = useState(false);
 	const [isRepeatingOrder, setIsRepeatingOrder] = useState(false);
 	const searchInputRef = useRef<HTMLInputElement | null>(null);
+	const [draftRecovery, setDraftRecovery] = useState<{
+		cart: any[];
+		customerDetails?: any;
+	} | null>(null);
+	const [savedCombos, setSavedCombos] = useState<
+		Array<{ name: string; items: Array<{ id: number; qty: number }> }>
+	>([]);
+	const [savingCombo, setSavingCombo] = useState(false);
+	const [comboNameInput, setComboNameInput] = useState("");
 	const [selectedCategory, setSelectedCategory] = useState<string>("all");
 	const [isOffline, setIsOffline] = useState(false);
 	const [customerModalOpen, setCustomerModalOpen] = useState(
@@ -1300,6 +1310,80 @@ function POSContent() {
 		}
 	};
 
+	// Auto-Save Draft Cart & Frequent Combos (100% localStorage, 0 server compute)
+	useEffect(() => {
+		if (typeof window === "undefined") return;
+		try {
+			const rawCombos = localStorage.getItem("evaluna_pos_combos");
+			if (rawCombos) {
+				const parsed = JSON.parse(rawCombos);
+				if (Array.isArray(parsed)) setSavedCombos(parsed);
+			}
+			const rawDraft = localStorage.getItem("evaluna_sales_pos_draft");
+			if (rawDraft && cart.length === 0 && !resumeId && !cloneId) {
+				const parsedDraft = JSON.parse(rawDraft);
+				if (Array.isArray(parsedDraft?.cart) && parsedDraft.cart.length > 0) {
+					setDraftRecovery(parsedDraft);
+				}
+			}
+		} catch {
+			// ignore malformed storage
+		}
+	}, []);
+
+	useEffect(() => {
+		if (typeof window === "undefined") return;
+		try {
+			if (cart.length > 0) {
+				localStorage.setItem(
+					"evaluna_sales_pos_draft",
+					JSON.stringify({ cart, customerDetails, savedAt: Date.now() }),
+				);
+			} else if (!draftRecovery) {
+				localStorage.removeItem("evaluna_sales_pos_draft");
+			}
+		} catch {
+			// ignore storage quota errors
+		}
+	}, [cart, customerDetails, draftRecovery]);
+
+	const handleSaveCurrentCombo = () => {
+		const trimmed = comboNameInput.trim();
+		if (!trimmed || cart.length === 0) return;
+		const nextCombos = [
+			...savedCombos.filter((c) => c.name.toLowerCase() !== trimmed.toLowerCase()),
+			{
+				name: trimmed,
+				items: cart.map((c) => ({ id: c.id, qty: Number(c.qty) || 1 })),
+			},
+		].slice(-10);
+		setSavedCombos(nextCombos);
+		localStorage.setItem("evaluna_pos_combos", JSON.stringify(nextCombos));
+		setComboNameInput("");
+		setSavingCombo(false);
+		toast.success(
+			locale === "hi" ? `कॉम्बो "${trimmed}" सहेजा गया` : `Saved combo "${trimmed}"`,
+		);
+	};
+
+	const handleApplyCombo = (combo: {
+		name: string;
+		items: Array<{ id: number; qty: number }>;
+	}) => {
+		let count = 0;
+		for (const ci of combo.items) {
+			const prod = effectiveCatalog.find((p) => p.id === ci.id);
+			if (prod) {
+				addToCart(prod, ci.qty);
+				count++;
+			}
+		}
+		if (count > 0) {
+			playScanBeep();
+			toast.success(`Added ${count} item(s) from "${combo.name}"`);
+		}
+	};
+
 	// Desktop POS Keyboard Shortcuts: F2 = Focus Search, F4 = Hold Bill, F8 = Pay Now
 	const posShortcutRef = useRef({
 		handleCheckout: () => {},
@@ -1779,7 +1863,10 @@ function POSContent() {
 						</div>
 						<VoiceSearchButton
 							locale={locale}
-							onTranscript={(text) => setSearch(text)}
+							onTranscript={(text) => {
+								setSearch(text);
+								playScanBeep();
+							}}
 						/>
 						<Button
 							type="button"
@@ -1807,6 +1894,7 @@ function POSContent() {
 							);
 							if (matched) {
 								addToCart(matched, 1);
+								playScanBeep();
 								toast.success(
 									locale === "hi"
 										? `${getLocalizedProductName(matched.name, locale)} कार्ट में जोड़ा गया`
@@ -2458,16 +2546,118 @@ function POSContent() {
 							</span>
 						)}
 					</div>
-					<Button
-						variant="ghost"
-						size="sm"
-						onClick={() => setCart([])}
-						disabled={cart.length === 0 || checkoutMutation.isPending}
-						className="text-muted-foreground text-xs hover:bg-destructive/10 hover:text-destructive"
-					>
-						{t.clear}
-					</Button>
+					<div className="flex items-center gap-1">
+						{cart.length > 0 && (
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								onClick={() => setSavingCombo((v) => !v)}
+								className="h-7 px-2 text-[11px] border-purple-400/50 text-purple-700 hover:bg-purple-50 dark:text-purple-300 dark:hover:bg-purple-950/40"
+								title="Save current cart as a 1-tap combo pack"
+							>
+								<Layers className="mr-1 h-3 w-3" />
+								{locale === "hi" ? "कॉम्बो" : "Combo"}
+							</Button>
+						)}
+						<Button
+							variant="ghost"
+							size="sm"
+							onClick={() => {
+								setCart([]);
+								setDraftRecovery(null);
+								if (typeof window !== "undefined") {
+									localStorage.removeItem("evaluna_sales_pos_draft");
+								}
+							}}
+							disabled={cart.length === 0 || checkoutMutation.isPending}
+							className="text-muted-foreground text-xs hover:bg-destructive/10 hover:text-destructive"
+						>
+							{t.clear}
+						</Button>
+					</div>
 				</div>
+
+				{/* Save Combo Inline Bar */}
+				{savingCombo && cart.length > 0 && (
+					<div className="mb-2 flex items-center gap-1.5 rounded-lg border border-purple-300 bg-purple-50/60 p-2 dark:border-purple-800 dark:bg-purple-950/30">
+						<Input
+							value={comboNameInput}
+							onChange={(e) => setComboNameInput(e.target.value)}
+							placeholder={locale === "hi" ? "कॉम्बो का नाम (जैसे Kirana Pack)" : "Combo name (e.g. Kirana Pack)"}
+							className="h-8 flex-1 text-xs bg-background"
+							onKeyDown={(e) => {
+								if (e.key === "Enter") handleSaveCurrentCombo();
+							}}
+						/>
+						<Button type="button" size="sm" className="h-8 text-xs" onClick={handleSaveCurrentCombo}>
+							Save
+						</Button>
+					</div>
+				)}
+
+				{/* Saved Frequent Combos 1-Tap Chips */}
+				{savedCombos.length > 0 && (
+					<div className="mb-2 flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px] shrink-0">
+						<span className="shrink-0 font-bold text-purple-700 dark:text-purple-300">
+							📦 {locale === "hi" ? "कॉम्बो:" : "Combos:"}
+						</span>
+						{savedCombos.map((combo) => (
+							<button
+								key={combo.name}
+								type="button"
+								onClick={() => handleApplyCombo(combo)}
+								className="shrink-0 inline-flex items-center gap-1 rounded-md border border-purple-300/70 bg-purple-50/70 px-2 py-1 font-medium text-purple-900 hover:bg-purple-100 dark:border-purple-800 dark:bg-purple-950/40 dark:text-purple-200"
+							>
+								<span>{combo.name}</span>
+								<span className="font-mono text-[10px] opacity-75">({combo.items.length})</span>
+							</button>
+						))}
+					</div>
+				)}
+
+				{/* Unsaved Draft Cart Recovery Banner */}
+				{draftRecovery && cart.length === 0 && (
+					<div className="mb-2 flex shrink-0 items-center justify-between gap-2 rounded-lg border border-blue-400/60 bg-blue-50/80 px-2.5 py-2 text-xs dark:border-blue-800 dark:bg-blue-950/40">
+						<span className="font-semibold text-blue-900 dark:text-blue-200">
+							{locale === "hi"
+								? `पिछला अधूरा बिल (${draftRecovery.cart.length} आइटम)`
+								: `Unsaved Draft Cart (${draftRecovery.cart.length} items)`}
+						</span>
+						<div className="flex items-center gap-1.5 shrink-0">
+							<Button
+								type="button"
+								size="sm"
+								className="h-7 px-2.5 text-[11px]"
+								onClick={() => {
+									setCart(draftRecovery.cart);
+									if (draftRecovery.customerDetails) {
+										setCustomerDetails(draftRecovery.customerDetails);
+										setCustomerModalOpen(false);
+									}
+									setDraftRecovery(null);
+									toast.success("Draft cart restored!");
+								}}
+							>
+								Restore
+							</Button>
+							<Button
+								type="button"
+								variant="ghost"
+								size="sm"
+								className="h-7 px-2 text-[11px] text-muted-foreground"
+								onClick={() => {
+									setDraftRecovery(null);
+									if (typeof window !== "undefined") {
+										localStorage.removeItem("evaluna_sales_pos_draft");
+									}
+								}}
+							>
+								Discard
+							</Button>
+						</div>
+					</div>
+				)}
 
 				{/* Customer Smart Credit / Bakaya Warning Banner */}
 				{customerDetails?.customerId &&
@@ -2705,6 +2895,23 @@ function POSContent() {
 														<Trash2 className="h-4 w-4" />
 													</Button>
 												</div>
+											</div>
+											{/* Wholesale Quick Quantity Chips (+5, +10, +25) */}
+											<div className="flex items-center gap-1.5 pt-1">
+												<span className="text-[10px] text-muted-foreground font-medium">
+													{locale === "hi" ? "त्वरित:" : "Quick:"}
+												</span>
+												{[5, 10, 25].map((inc) => (
+													<button
+														key={inc}
+														type="button"
+														onClick={() => updateQty(item.id, inc)}
+														disabled={checkoutMutation.isPending || isAtMaxStock}
+														className="h-6 rounded border bg-muted/60 px-2 font-mono text-[10px] font-bold hover:bg-primary/10 hover:text-primary active:scale-95 disabled:opacity-40"
+													>
+														+{inc}
+													</button>
+												))}
 											</div>
 										</motion.div>
 									);

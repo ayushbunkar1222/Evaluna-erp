@@ -17,6 +17,7 @@ import {
 	CheckCircleIcon,
 	ClockIcon,
 	MapPinIcon,
+	MessageCircleIcon,
 	PackageIcon,
 	RefreshCwIcon,
 	TruckIcon,
@@ -456,6 +457,41 @@ export default function RouteManagerDashboard() {
 											</p>
 										</div>
 										<div className="flex items-center gap-2 text-right">
+											<Button
+												type="button"
+												variant="outline"
+												size="sm"
+												className="h-7 gap-1 border-green-500/40 bg-green-50/70 px-2 text-green-700 text-[11px] hover:bg-green-100 dark:bg-green-950/40 dark:text-green-300"
+												title="Send Trip Dispatch Summary to Driver on WhatsApp"
+												onClick={() => {
+													const tAny = trip as any;
+													const stopsCount = Array.isArray(tAny.stops)
+														? tAny.stops.length
+														: tAny.stops_count ?? 0;
+													const msg = [
+														`*Evaluna Dispatch Summary (Trip #${trip.id})*`,
+														tAny.route_name ? `Route: ${tAny.route_name}` : null,
+														tAny.driver_name ? `Driver: ${tAny.driver_name}` : null,
+														`Status: ${trip.status}`,
+														stopsCount ? `Total Stops: ${stopsCount}` : null,
+														`Date: ${new Date(trip.updated_at || trip.created_at).toLocaleDateString("en-IN")}`,
+													]
+														.filter(Boolean)
+														.join("\n");
+													const cleanPhone = String(tAny.driver_phone || "").replace(/\D/g, "");
+													const target = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+													window.open(
+														target
+															? `https://wa.me/${target}?text=${encodeURIComponent(msg)}`
+															: `https://wa.me/?text=${encodeURIComponent(msg)}`,
+														"_blank",
+														"noopener,noreferrer",
+													);
+												}}
+											>
+												<MessageCircleIcon className="h-3 w-3" />
+												WA
+											</Button>
 											<span
 												className={`rounded-full px-2 py-0.5 text-xs ${
 													trip.status === "active"

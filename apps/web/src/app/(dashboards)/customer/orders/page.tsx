@@ -30,13 +30,16 @@ import {
 	FileEditIcon,
 	PackageIcon,
 	PlusIcon,
+	RotateCcwIcon,
 	ShoppingBagIcon,
 	TruckIcon,
 	XCircleIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import { PageTransition } from "@/lib/animations";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -87,10 +90,42 @@ const CONFIRMED = [
 
 export default function CustomerOrdersPage() {
 	const trpc = useTRPC();
+	const utils = trpc.useUtils();
+	const router = useRouter();
 	const locale = useLocale();
 
 	const [filter, setFilter] = useState<"all" | "pending" | "confirmed">("all");
 	const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
+	const [isReordering, setIsReordering] = useState(false);
+
+	const addToCartMutation = trpc.customer.addToCart.useMutation();
+
+	const handleReorder = async () => {
+		if (!orderDetail?.items?.length || isReordering) return;
+		setIsReordering(true);
+		try {
+			for (const it of orderDetail.items) {
+				if (it.productId) {
+					await addToCartMutation.mutateAsync({
+						productId: it.productId,
+						quantity: Math.max(1, Number(it.quantity) || 1),
+					});
+				}
+			}
+			await utils.customer.getCart.invalidate();
+			toast.success(
+				locale === "hi"
+					? `${orderDetail.items.length} आइटम कार्ट में जोड़े गए!`
+					: `Added ${orderDetail.items.length} item(s) to your cart!`,
+			);
+			setSelectedOrderId(null);
+			router.push("/customer/cart");
+		} catch (err: any) {
+			toast.error(err?.message || "Failed to reorder items");
+		} finally {
+			setIsReordering(false);
+		}
+	};
 
 	const {
 		data: orders,
@@ -650,6 +685,23 @@ export default function CustomerOrdersPage() {
 										})}
 									</span>
 								</div>
+
+								{/* 1-Tap Reorder Button */}
+								<Button
+									type="button"
+									className="w-full gap-2 bg-emerald-600 font-bold text-white hover:bg-emerald-700"
+									disabled={isReordering || orderDetail.items.length === 0}
+									onClick={handleReorder}
+								>
+									<RotateCcwIcon className={`h-4 w-4 ${isReordering ? "animate-spin" : ""}`} />
+									{isReordering
+										? locale === "hi"
+											? "कार्ट में जोड़ा जा रहा है..."
+											: "Adding to Cart..."
+										: locale === "hi"
+											? "1-टैप री-ऑर्डर (कार्ट में जोड़ें)"
+											: "1-Tap Reorder (Add All to Cart)"}
+								</Button>
 							</div>
 						</div>
 					)}

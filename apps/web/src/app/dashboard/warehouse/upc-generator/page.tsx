@@ -1,13 +1,23 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import React, { useState } from "react";
 import {
 	QrCode,
 	ClipboardList,
 	Clock,
 	PlusSquare,
+	Tag,
 	Users,
 } from "lucide-react";
+
+const BinStickerPrintModal = dynamic(
+	() =>
+		import("@/components/warehouse/BinStickerPrintModal").then(
+			(m) => m.BinStickerPrintModal,
+		),
+	{ ssr: false },
+);
 import { UPCSummaryCards } from "@/components/warehouse/upc/upc-summary-cards";
 import { UPCGeneratorForm } from "@/components/warehouse/upc/upc-generator-form";
 import { UPCTasksTable } from "@/components/warehouse/upc/upc-tasks-table";
@@ -20,6 +30,7 @@ export default function WarehouseUPCGeneratorPage() {
 	const [activeTab, setActiveTab] = useState<"generator" | "tasks" | "history">("generator");
 	const [bulkModalOpen, setBulkModalOpen] = useState(false);
 	const [bulkAssignModalOpen, setBulkAssignModalOpen] = useState(false);
+	const [binStickerOpen, setBinStickerOpen] = useState(false);
 
 	const utils = trpc.useUtils();
 
@@ -52,6 +63,14 @@ export default function WarehouseUPCGeneratorPage() {
 
 				{/* Quick Actions */}
 				<div className="flex flex-wrap items-center gap-2.5">
+					<button
+						type="button"
+						onClick={() => setBinStickerOpen(true)}
+						className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300/70 bg-emerald-50/70 px-3.5 py-2 text-xs font-semibold text-emerald-800 shadow-sm hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 transition-colors"
+					>
+						<Tag className="h-4 w-4 text-emerald-600" />
+						Print Bin Stickers
+					</button>
 					<button
 						type="button"
 						onClick={() => setBulkModalOpen(true)}
@@ -149,6 +168,11 @@ export default function WarehouseUPCGeneratorPage() {
 				isOpen={bulkAssignModalOpen}
 				onClose={() => setBulkAssignModalOpen(false)}
 				onSuccess={handleRefreshAll}
+			/>
+
+			<BinStickerPrintModal
+				open={binStickerOpen}
+				onOpenChange={setBinStickerOpen}
 			/>
 		</div>
 	);

@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { CameraBarcodeScannerModal } from "@/components/ui/CameraBarcodeScannerModal";
 import { VoiceSearchButton } from "@/components/ui/VoiceSearchButton";
 import { useTRPC } from "@/lib/trpc/client";
+import { playScanBeep } from "@/lib/sound-feedback";
 import { formatCurrency } from "@/lib/utils";
 import { AddCustomerDialog } from "./add-customer-dialog";
 import { CheckoutDialog } from "./checkout-dialog";
@@ -111,6 +112,7 @@ export default function BillerPOSPage() {
 						quantity: 1,
 					},
 				]);
+				playScanBeep();
 				toast.success(`Added ${product.name} to cart!`);
 			} else {
 				toast.error(`No product found matching barcode: ${scannedBarcode}`);
@@ -417,7 +419,24 @@ export default function BillerPOSPage() {
 												{formatCurrency(item.price, "en")} × {item.cartQuantity}
 											</div>
 										</div>
-										<div className="flex items-center justify-between gap-2 sm:justify-end">
+										<div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
+											<div className="flex items-center gap-1">
+												{[5, 10, 25].map((inc) => (
+													<button
+														key={inc}
+														type="button"
+														onClick={() =>
+															handleQuantityChange(
+																item.id,
+																Number(item.cartQuantity || 0) + inc,
+															)
+														}
+														className="h-7 rounded border bg-muted/50 px-1.5 font-mono text-[10px] font-bold hover:bg-muted active:scale-95"
+													>
+														+{inc}
+													</button>
+												))}
+											</div>
 											<Input
 												type="number"
 												step="any"

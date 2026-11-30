@@ -2083,11 +2083,24 @@ export default function DriverLiveDeliveryPage() {
 															</a>
 														</div>
 													)}
-													{/* Phone */}
+													{/* Phone + 1-Tap Direct Call */}
 													{stop.phone && (
-														<div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
-															<Phone className="h-4 w-4 shrink-0 text-gray-400" />
-															<span className="text-xs font-mono">{stop.phone}</span>
+														<div className="flex items-center justify-between gap-2 text-gray-600 dark:text-gray-400">
+															<div className="flex items-center gap-2">
+																<Phone className="h-4 w-4 shrink-0 text-gray-400" />
+																<span className="text-xs font-mono">{stop.phone}</span>
+															</div>
+															{stop.phone !== "N/A" && (
+																<a
+																	href={`tel:${stop.phone.replace(/\s+/g, "")}`}
+																	onClick={(e) => e.stopPropagation()}
+																	className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-emerald-400/60 bg-emerald-50 px-2 font-semibold text-[11px] text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+																	title="Call Customer"
+																>
+																	<Phone className="h-3 w-3" />
+																	{locale === "hi" ? "कॉल" : "Call"}
+																</a>
+															)}
 														</div>
 													)}
 

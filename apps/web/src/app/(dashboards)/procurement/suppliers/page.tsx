@@ -220,7 +220,18 @@ export default function SuppliersPage() {
 												{s.name}
 											</TableCell>
 											<TableCell className="text-slate-600 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-slate-200 text-xs">
-												{s.phone || "N/A"}
+												{s.phone ? (
+													<a
+														href={`tel:${String(s.phone).replace(/\s+/g, "")}`}
+														onClick={(e) => e.stopPropagation()}
+														className="font-mono text-blue-600 hover:underline dark:text-blue-400"
+														title="Tap to call supplier"
+													>
+														{s.phone}
+													</a>
+												) : (
+													"N/A"
+												)}
 											</TableCell>
 											<TableCell className="text-slate-600 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-slate-200 text-xs">
 												{s.email || "N/A"}
