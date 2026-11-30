@@ -237,7 +237,7 @@ const nextConfig = {
 				],
 			},
 			{
-				// Cache static assets (logos, images, icons, manifest) on Vercel CDN
+				// Cache static assets (logos, images, icons, manifest) on Vercel CDN & Cloudflare Edge
 				source: "/:file((?:logo|favicon|icon|manifest).*\\.(?:png|jpg|jpeg|svg|ico|json|webp))",
 				headers: [
 					{
@@ -245,8 +245,30 @@ const nextConfig = {
 						value: "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400",
 					},
 					{
+						key: "CDN-Cache-Control",
+						value: "public, s-maxage=604800, stale-while-revalidate=86400",
+					},
+					{
+						key: "Cloudflare-CDN-Cache-Control",
+						value: "public, s-maxage=604800, stale-while-revalidate=86400",
+					},
+					{
 						key: "Vercel-CDN-Cache-Control",
 						value: "public, s-maxage=604800, stale-while-revalidate=86400",
+					},
+				],
+			},
+			{
+				// Next.js static media bundles and chunks (Cloudflare & Vercel edge caching)
+				source: "/_next/static/:path*",
+				headers: [
+					{
+						key: "CDN-Cache-Control",
+						value: "public, max-age=31536000, immutable",
+					},
+					{
+						key: "Cloudflare-CDN-Cache-Control",
+						value: "public, max-age=31536000, immutable",
 					},
 				],
 			},
@@ -256,6 +278,14 @@ const nextConfig = {
 				headers: [
 					{
 						key: "Cache-Control",
+						value: "public, max-age=31536000, immutable",
+					},
+					{
+						key: "CDN-Cache-Control",
+						value: "public, max-age=31536000, immutable",
+					},
+					{
+						key: "Cloudflare-CDN-Cache-Control",
 						value: "public, max-age=31536000, immutable",
 					},
 				],

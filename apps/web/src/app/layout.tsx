@@ -20,11 +20,12 @@ import {
 } from "@/lib/seo";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 const notoDevanagari = Noto_Sans_Devanagari({
 	subsets: ["devanagari"],
 	variable: "--font-devanagari",
 	weight: ["400", "500", "600", "700"],
+	display: "swap",
 });
 
 const fallbackMessages: Record<Locale, any> = {
