@@ -519,8 +519,8 @@ export function SaleCompletionScreen({
 		const calculatedHeight =
 			!isA4
 				? Math.max(
-						140,
-						110 +
+						170,
+						140 +
 							order.items.length * 12 +
 							(order.customerName ? 20 : 0) +
 							order.payments.length * 5,
@@ -1114,6 +1114,15 @@ export function SaleCompletionScreen({
 								</Text>
 							</View>
 							<View style={{ alignItems: "center" }}>
+								<Image
+									src={`${typeof window !== "undefined" ? window.location.origin : ""}/upi-qr.png`}
+									style={{ width: 62, height: 62, marginBottom: 4 }}
+								/>
+								<Text style={{ fontSize: 8, fontWeight: "bold", color: "#1e3a8a" }}>
+									Scan & Pay (UPI)
+								</Text>
+							</View>
+							<View style={{ alignItems: "center" }}>
 								<View
 									style={{
 										width: 120,
@@ -1129,6 +1138,23 @@ export function SaleCompletionScreen({
 						</View>
 					) : (
 						<View style={styles.footer}>
+							<Image
+								src={`${typeof window !== "undefined" ? window.location.origin : ""}/upi-qr.png`}
+								style={{
+									width: 56,
+									height: 56,
+									marginBottom: 4,
+									alignSelf: "center",
+								}}
+							/>
+							<Text
+								style={[
+									styles.bold,
+									{ marginBottom: 4, fontSize: 7, color: "#000000" },
+								]}
+							>
+								Scan & Pay (UPI)
+							</Text>
 							<Text
 								style={[
 									styles.bold,
@@ -1819,6 +1845,16 @@ export function SaleCompletionScreen({
 														no physical signature.
 													</p>
 												</div>
+												<div className="flex flex-col items-center gap-1">
+													<img
+														src={`${typeof window !== "undefined" ? window.location.origin : ""}/upi-qr.png`}
+														alt="Scan & Pay UPI QR"
+														className="h-20 w-20 rounded border border-slate-200 bg-white p-1 object-contain"
+													/>
+													<span className="font-bold text-[10px] text-slate-700 print:text-black">
+														Scan & Pay (UPI)
+													</span>
+												</div>
 												<div className="space-y-6 text-right">
 													<div className="inline-block w-48 border-slate-300 border-b pb-1 text-center font-medium text-slate-500 text-xs italic">
 														Authorized Signatory
@@ -2004,7 +2040,15 @@ export function SaleCompletionScreen({
 											<div className="my-2 border-slate-900 border-t border-dashed" />
 
 											{/* Footer */}
-											<div className="space-y-0.5">
+											<div className="space-y-1">
+												<div className="my-2 flex flex-col items-center gap-1">
+													<img
+														src={`${typeof window !== "undefined" ? window.location.origin : ""}/upi-qr.png`}
+														alt="Scan & Pay UPI QR"
+														className="h-24 w-24 bg-white p-0.5 object-contain"
+													/>
+													<p className="font-bold text-[10px]">SCAN & PAY (UPI)</p>
+												</div>
 												<p className="font-bold">THANK YOU FOR YOUR VISIT!</p>
 												<p>Goods once sold will not be taken back</p>
 												<p>without valid receipt within 7 days.</p>

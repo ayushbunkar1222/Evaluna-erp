@@ -45,7 +45,7 @@ export function UpiQrDialog({
 			"";
 		setUpiId(saved);
 		setTempUpi(saved);
-		if (!saved) setEditingUpi(true);
+		setEditingUpi(false);
 	}, [open]);
 
 	useEffect(() => {
@@ -71,6 +71,16 @@ export function UpiQrDialog({
 		toast.success("UPI ID saved for QR payments");
 	};
 
+	const handleClearUpi = () => {
+		localStorage.removeItem(STORAGE_KEY);
+		setUpiId("");
+		setTempUpi("");
+		setEditingUpi(false);
+		toast.success("Switched to default store UPI QR");
+	};
+
+	const activeQrSrc = upiId && qrUrl ? qrUrl : "/upi-qr.png";
+
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent className="sm:max-w-sm">
@@ -95,10 +105,10 @@ export function UpiQrDialog({
 						</div>
 					</div>
 
-					{editingUpi || !upiId ? (
+					{editingUpi ? (
 						<div className="w-full space-y-2 rounded-lg border p-3 bg-muted/30">
 							<Label htmlFor="merchant-upi-id" className="text-xs font-semibold">
-								Merchant UPI ID (saved on this device)
+								Custom Merchant UPI ID (saved on this device)
 							</Label>
 							<div className="flex gap-2">
 								<Input
@@ -112,30 +122,42 @@ export function UpiQrDialog({
 									Save
 								</Button>
 							</div>
+							<div className="flex items-center justify-between pt-1">
+								<button
+									type="button"
+									onClick={handleClearUpi}
+									className="text-[11px] text-blue-600 underline hover:text-blue-700"
+								>
+									Use Default Store QR
+								</button>
+								<button
+									type="button"
+									onClick={() => setEditingUpi(false)}
+									className="text-[11px] text-muted-foreground underline hover:text-foreground"
+								>
+									Cancel
+								</button>
+							</div>
 						</div>
 					) : (
 						<>
-							{qrUrl ? (
-								<div className="rounded-xl border bg-white p-3 shadow-xs">
-									<img
-										src={qrUrl}
-										alt="UPI Payment QR Code"
-										className="h-52 w-52 object-contain"
-									/>
-								</div>
-							) : (
-								<div className="py-6 text-xs text-muted-foreground">
-									Amount must be greater than ₹0 to generate QR.
-								</div>
-							)}
+							<div className="rounded-xl border bg-white p-3 shadow-xs">
+								<img
+									src={activeQrSrc}
+									alt="UPI Payment QR Code"
+									className="h-52 w-52 object-contain"
+								/>
+							</div>
 							<div className="flex items-center gap-2 text-xs text-muted-foreground">
-								<span className="font-mono">{upiId}</span>
+								<span className="font-mono">
+									{upiId ? upiId : "PhonePe / UPI Store QR"}
+								</span>
 								<button
 									type="button"
 									onClick={() => setEditingUpi(true)}
 									className="text-blue-600 underline hover:text-blue-700"
 								>
-									Change
+									{upiId ? "Change" : "Use Custom UPI"}
 								</button>
 							</div>
 						</>
