@@ -2026,21 +2026,21 @@ ERROR TABLE: ${err.table}
 		.input(
 			z.object({
 				driverId: z.string(),
-				vehicleId: z.number().optional(),
+				vehicleId: z.number().nullable().optional(),
 				orderIds: z.array(z.number()).optional(),
 				stops: z.array(
 					z.object({
-						customerId: z.number().optional(),
-						sequence: z.number().optional(),
-						name: z.string().optional(),
-						phone: z.string().optional(),
-						address: z.string().optional(),
-						notes: z.string().optional(),
+						customerId: z.number().nullable().optional(),
+						sequence: z.number().nullable().optional(),
+						name: z.string().nullable().optional(),
+						phone: z.string().nullable().optional(),
+						address: z.string().nullable().optional(),
+						notes: z.string().nullable().optional(),
 					}),
 				),
-				routeName: z.string().optional(),
-				loaderId: z.string().optional(),
-				branchId: z.number().optional(),
+				routeName: z.string().nullable().optional(),
+				loaderId: z.string().nullable().optional(),
+				branchId: z.number().nullable().optional(),
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
