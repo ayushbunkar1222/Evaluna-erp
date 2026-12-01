@@ -20,6 +20,8 @@ import {
 import {
 	ArchiveIcon,
 	CheckCircle2Icon,
+	ChevronDownIcon,
+	ChevronUpIcon,
 	ClockIcon,
 	Loader2Icon,
 	PackageIcon,
@@ -28,7 +30,7 @@ import {
 	UserIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { PageTransition } from "@/lib/animations";
 import { DateFilterBar, getTodayStr } from "@/components/shared/filters/date-filter-bar";
 import { useTRPC } from "@/lib/trpc/client";
@@ -39,6 +41,7 @@ export default function LoadingHistoryPage() {
 	const [startDate, setStartDate] = useState(getTodayStr());
 	const [endDate, setEndDate] = useState(getTodayStr());
 	const [datePreset, setDatePreset] = useState("today");
+	const [expandedTripId, setExpandedTripId] = useState<number | null>(null);
 
 	const {
 		data: history = [],
@@ -138,50 +141,116 @@ export default function LoadingHistoryPage() {
 									</TableRow>
 								</TableHeader>
 								<TableBody>
-									{history.map((h: any) => (
-										<TableRow key={h.tripId} className="hover:bg-muted/40 transition-colors">
-											<TableCell className="font-mono font-bold text-xs text-foreground">
-												Trip #{h.tripId}
-											</TableCell>
-											<TableCell className="font-medium text-xs text-foreground">
-												{h.routeName}
-											</TableCell>
-											<TableCell className="text-xs text-muted-foreground">
-												<div className="flex items-center gap-1.5">
-													<UserIcon className="h-3.5 w-3.5 text-primary" />
-													<span>{h.driverName}</span>
-												</div>
-											</TableCell>
-											<TableCell className="text-xs text-muted-foreground">
-												<div className="flex items-center gap-1.5">
-													<TruckIcon className="h-3.5 w-3.5 text-primary" />
-													<span>{h.vehicle}</span>
-												</div>
-											</TableCell>
-											<TableCell className="text-xs font-semibold">
-												<span className="inline-flex items-center gap-1 rounded bg-primary/10 px-2 py-0.5 text-primary">
-													<PackageIcon className="h-3 w-3" />
-													{h.ordersCount} Orders
-												</span>
-											</TableCell>
-											<TableCell className="text-xs text-muted-foreground font-mono">
-												{h.loadedAt ? new Date(h.loadedAt).toLocaleString() : "—"}
-											</TableCell>
-											<TableCell>
-												<span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 uppercase tracking-wider">
-													<CheckCircle2Icon className="h-3 w-3" />
-													{h.status.replace(/_/g, " ")}
-												</span>
-											</TableCell>
-											<TableCell className="text-right">
-												<Link href={`/loader/loading/${h.tripId}`}>
-													<Button variant="ghost" size="sm" className="h-7 text-xs font-semibold">
-														View Manifest
-													</Button>
-												</Link>
-											</TableCell>
-										</TableRow>
-									))}
+									{history.map((h: any) => {
+										const isExpanded = expandedTripId === h.tripId;
+										return (
+											<Fragment key={h.tripId}>
+												<TableRow className="hover:bg-muted/40 transition-colors">
+													<TableCell className="font-mono font-bold text-xs text-foreground">
+														Trip #{h.tripId}
+													</TableCell>
+													<TableCell className="font-medium text-xs text-foreground">
+														{h.routeName}
+													</TableCell>
+													<TableCell className="text-xs text-muted-foreground">
+														<div className="flex items-center gap-1.5">
+															<UserIcon className="h-3.5 w-3.5 text-primary" />
+															<span>{h.driverName}</span>
+														</div>
+													</TableCell>
+													<TableCell className="text-xs text-muted-foreground">
+														<div className="flex items-center gap-1.5">
+															<TruckIcon className="h-3.5 w-3.5 text-primary" />
+															<span>{h.vehicle}</span>
+														</div>
+													</TableCell>
+													<TableCell className="text-xs font-semibold">
+														<button
+															type="button"
+															onClick={() =>
+																setExpandedTripId(isExpanded ? null : h.tripId)
+															}
+															className="inline-flex items-center gap-1.5 rounded bg-primary/10 px-2.5 py-1 text-primary hover:bg-primary/20 transition-colors cursor-pointer"
+														>
+															<PackageIcon className="h-3 w-3" />
+															<span>{h.ordersCount} Orders</span>
+															{isExpanded ? (
+																<ChevronUpIcon className="h-3 w-3" />
+															) : (
+																<ChevronDownIcon className="h-3 w-3" />
+															)}
+														</button>
+													</TableCell>
+													<TableCell className="text-xs text-muted-foreground font-mono">
+														{h.loadedAt ? new Date(h.loadedAt).toLocaleString() : "—"}
+													</TableCell>
+													<TableCell>
+														<span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 uppercase tracking-wider">
+															<CheckCircle2Icon className="h-3 w-3" />
+															{h.status.replace(/_/g, " ")}
+														</span>
+													</TableCell>
+													<TableCell className="text-right">
+														<Link href={`/loader/loading/${h.tripId}`}>
+															<Button variant="ghost" size="sm" className="h-7 text-xs font-semibold">
+																View Manifest
+															</Button>
+														</Link>
+													</TableCell>
+												</TableRow>
+												{isExpanded && (
+													<TableRow className="bg-muted/20">
+														<TableCell colSpan={8} className="p-3">
+															<div className="rounded-lg border bg-background p-3 space-y-2">
+																<div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 text-xs">
+																	<span className="font-semibold text-foreground">
+																		Orders in {h.routeName} (Trip #{h.tripId})
+																	</span>
+																	<span className="text-muted-foreground">
+																		Loaded By:{" "}
+																		<strong className="text-foreground">
+																			{h.loaderName || "Loader"}
+																		</strong>
+																	</span>
+																</div>
+																{!h.ordersList || h.ordersList.length === 0 ? (
+																	<p className="text-xs text-muted-foreground py-2">
+																		No order details recorded for this trip.
+																	</p>
+																) : (
+																	<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+																		{h.ordersList.map((ord: any) => (
+																			<div
+																				key={ord.id}
+																				className="flex items-center justify-between rounded-md border px-2.5 py-1.5 text-xs bg-muted/10"
+																			>
+																				<div className="min-w-0">
+																					<span className="font-mono font-bold text-primary">
+																						{ord.orderNumber}
+																					</span>
+																					<p className="truncate text-muted-foreground text-[11px]">
+																						{ord.customerName}
+																					</p>
+																				</div>
+																				<div className="text-right shrink-0 ml-2">
+																					<span className="font-mono font-semibold">
+																						₹{ord.totalAmount}
+																					</span>
+																					<p className="text-[10px] uppercase text-emerald-600 font-semibold">
+																						{ord.status.replace(/_/g, " ")}
+																					</p>
+																				</div>
+																			</div>
+																		))}
+																	</div>
+																)}
+															</div>
+														</TableCell>
+													</TableRow>
+												)}
+											</Fragment>
+										);
+									})}
 								</TableBody>
 							</Table>
 						</div>

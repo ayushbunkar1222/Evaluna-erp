@@ -1,4 +1,5 @@
 import {
+	auditLogs,
 	customers,
 	deliveryRoutes,
 	deliveryStops,
@@ -324,19 +325,36 @@ export const loaderRouter = router({
 
 			let tripOrders: any[] = [];
 			if (customerIds.length > 0) {
-				// Include active loading & out_for_delivery orders for this trip stops
-				const orderConditions = [
+				// Only include orders assigned to this trip's driver (if assigned) and in active loading statuses
+				const activeStatuses =
+					trip.status === "loaded" ||
+					trip.status === "dispatched" ||
+					trip.status === "in_transit" ||
+					trip.status === "completed"
+						? [
+								"ready_for_dispatch",
+								"ready_for_loading",
+								"packed",
+								"loaded",
+								"out_for_delivery",
+								"dispatched",
+								"in_transit",
+							]
+						: [
+								"ready_for_dispatch",
+								"ready_for_loading",
+								"packed",
+								"loaded",
+							];
+
+				const orderConditions: any[] = [
 					inArray(orders.customer_id, customerIds),
-					inArray(orders.status, [
-						"ready_for_dispatch",
-						"ready_for_loading",
-						"packed",
-						"loaded",
-						"out_for_delivery",
-						"dispatched",
-						"in_transit",
-					]),
+					inArray(orders.status, activeStatuses),
 				];
+
+				if (trip.driverId) {
+					orderConditions.push(eq(orders.driver_id, trip.driverId));
+				}
 
 				tripOrders = await db
 					.select({
@@ -507,10 +525,32 @@ export const loaderRouter = router({
 				tripId: z.number(),
 				orderId: z.number(),
 				loaded: z.boolean().default(true),
+				reason: z.string().optional(),
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
 			const db = ctx.db || defaultDb;
+
+			const [trip] = await db
+				.select({ id: deliveryTrips.id, status: deliveryTrips.status })
+				.from(deliveryTrips)
+				.where(eq(deliveryTrips.id, input.tripId));
+
+			const isTripCompleted =
+				trip &&
+				["loaded", "dispatched", "in_transit", "completed"].includes(
+					trip.status || "",
+				);
+
+			if (!input.loaded && isTripCompleted) {
+				if (!input.reason || input.reason.trim().length < 3) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message:
+							"Loading complete hone ke baad order hatane ke liye reason dena anivarya hai.",
+					});
+				}
+			}
 
 			const [order] = await db
 				.select()
@@ -541,6 +581,24 @@ export const loaderRouter = router({
 				.update(packages)
 				.set({ status: input.loaded ? "loaded" : "packed" })
 				.where(eq(packages.order_id, input.orderId));
+
+			// Record in audit_logs when unloaded after completion
+			if (!input.loaded && isTripCompleted) {
+				await db.insert(auditLogs).values({
+					user_id: ctx.user?.id || null,
+					action: "loader_unload_after_complete",
+					entity_type: "order",
+					entity_id: input.orderId,
+					details: JSON.stringify({
+						tripId: input.tripId,
+						tripStatus: trip?.status,
+						previousOrderStatus: order.status,
+						newOrderStatus: targetStatus,
+						reason: input.reason?.trim(),
+						unloadedBy: ctx.user?.name || ctx.user?.email || "Loader",
+					}),
+				});
+			}
 
 			// Also ensure trip status is in "loading" phase
 			await db
@@ -717,6 +775,8 @@ export const loaderRouter = router({
 				.select({
 					tripId: deliveryTrips.id,
 					status: deliveryTrips.status,
+					driverId: deliveryTrips.driver_id,
+					loaderId: deliveryTrips.loader_id,
 					driverName: user.name,
 					vehicleName: vehicles.name,
 					vehicleReg: vehicles.registration_number,
@@ -750,10 +810,39 @@ export const loaderRouter = router({
 							),
 						);
 
-					let ordersCount = directStops.length;
+					let ordersList: {
+						id: number;
+						orderNumber: string;
+						customerName: string;
+						totalAmount: number;
+						status: string;
+					}[] = [];
 
-					if (ordersCount === 0) {
-						// 2. Fallback to tripStops customers
+					const directOrderIds = directStops
+						.map((d) => d.orderId)
+						.filter((id): id is number => Boolean(id));
+
+					if (directOrderIds.length > 0) {
+						const rows = await db
+							.select({
+								id: orders.id,
+								customerName: customers.name,
+								totalAmount: orders.total_amount,
+								status: orders.status,
+							})
+							.from(orders)
+							.leftJoin(customers, eq(customers.id, orders.customer_id))
+							.where(inArray(orders.id, directOrderIds));
+
+						ordersList = rows.map((r) => ({
+							id: r.id,
+							orderNumber: `ORD-${r.id}`,
+							customerName: r.customerName || "Walk-in Customer",
+							totalAmount: Number(r.totalAmount || 0),
+							status: r.status || "loaded",
+						}));
+					} else {
+						// 2. Fallback to tripStops customers, scoped to this trip's driver
 						const stops = await db
 							.select({ customerId: tripStops.customer_id })
 							.from(tripStops)
@@ -762,33 +851,65 @@ export const loaderRouter = router({
 						const customerIds = stops.map((s) => s.customerId).filter(Boolean);
 
 						if (customerIds.length > 0) {
-							const res = await db
-								.select({ count: count() })
+							const conds: any[] = [
+								inArray(orders.customer_id, customerIds),
+								inArray(orders.status, [
+									"ready_for_dispatch",
+									"ready_for_loading",
+									"packed",
+									"loaded",
+									"out_for_delivery",
+									"in_transit",
+									"dispatched",
+									"delivered",
+									"completed",
+								]),
+							];
+							if (t.driverId) {
+								conds.push(eq(orders.driver_id, t.driverId));
+							}
+
+							const rows = await db
+								.select({
+									id: orders.id,
+									customerName: customers.name,
+									totalAmount: orders.total_amount,
+									status: orders.status,
+								})
 								.from(orders)
-								.where(
-									and(
-										inArray(orders.customer_id, customerIds),
-										inArray(orders.status, [
-											"ready_for_dispatch",
-											"ready_for_loading",
-											"packed",
-											"loaded",
-											"out_for_delivery",
-											"in_transit",
-											"dispatched",
-											"delivered",
-											"completed",
-										]),
-									),
-								);
-							ordersCount = res[0]?.count || 0;
+								.leftJoin(customers, eq(customers.id, orders.customer_id))
+								.where(and(...conds));
+
+							ordersList = rows.map((r) => ({
+								id: r.id,
+								orderNumber: `ORD-${r.id}`,
+								customerName: r.customerName || "Walk-in Customer",
+								totalAmount: Number(r.totalAmount || 0),
+								status: r.status || "loaded",
+							}));
 						}
 					}
+
+					let loaderName = "Loader";
+					if (t.loaderId) {
+						const [loaderUser] = await db
+							.select({ name: user.name })
+							.from(user)
+							.where(eq(user.id, t.loaderId))
+							.limit(1);
+						if (loaderUser?.name) {
+							loaderName = loaderUser.name;
+						}
+					}
+
+					const ordersCount = ordersList.length;
 
 					return {
 						tripId: t.tripId,
 						routeName: t.routeName || `Trip #${t.tripId}`,
 						driverName: t.driverName || "Assigned Driver",
+						loaderName,
+						ordersList,
 						vehicle: t.vehicleName
 							? `${t.vehicleName} (${t.vehicleReg || ""})`
 							: t.vehicleReg || "N/A",

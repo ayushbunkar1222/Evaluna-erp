@@ -47,6 +47,8 @@ export default function TripLoadingDetailsPage({
 	const router = useRouter();
 	const trpc = useTRPC();
 	const utils = trpc.useUtils();
+	const [unloadDialogOrderId, setUnloadDialogOrderId] = useState<number | null>(null);
+	const [unloadReason, setUnloadReason] = useState("");
 
 	const {
 		data: loadingData,
@@ -121,6 +123,14 @@ export default function TripLoadingDetailsPage({
 	};
 
 	const handleToggleOrderLoaded = async (orderId: number, currentlyLoaded: boolean) => {
+		const isTripCompleted = ["loaded", "dispatched", "in_transit", "completed"].includes(
+			trip.status || "",
+		);
+		if (currentlyLoaded && isTripCompleted) {
+			setUnloadDialogOrderId(orderId);
+			setUnloadReason("");
+			return;
+		}
 		try {
 			await markOrderLoadedMutation.mutateAsync({
 				tripId: numericTripId,
@@ -132,6 +142,25 @@ export default function TripLoadingDetailsPage({
 			} else {
 				toast.info(`Order ORD-${orderId} marked as Pending`);
 			}
+		} catch (e) {}
+	};
+
+	const handleConfirmUnloadAfterComplete = async () => {
+		if (!unloadDialogOrderId) return;
+		if (unloadReason.trim().length < 3) {
+			toast.error("कृपया कम से कम 3 अक्षरों का कारण लिखें (Reason required)");
+			return;
+		}
+		try {
+			await markOrderLoadedMutation.mutateAsync({
+				tripId: numericTripId,
+				orderId: unloadDialogOrderId,
+				loaded: false,
+				reason: unloadReason.trim(),
+			});
+			toast.info(`Order ORD-${unloadDialogOrderId} unloaded & recorded in history`);
+			setUnloadDialogOrderId(null);
+			setUnloadReason("");
 		} catch (e) {}
 	};
 
@@ -453,6 +482,60 @@ export default function TripLoadingDetailsPage({
 							className="bg-emerald-600 text-white hover:bg-emerald-700 font-semibold"
 						>
 							{completeLoadingMutation.isPending ? "Completing..." : "Complete Loading"}
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
+
+			{/* Mandatory Reason Modal when unloading an order after Loading Completed */}
+			<Dialog
+				open={unloadDialogOrderId !== null}
+				onOpenChange={(open) => {
+					if (!open) {
+						setUnloadDialogOrderId(null);
+						setUnloadReason("");
+					}
+				}}
+			>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle className="flex items-center gap-2 text-amber-600">
+							<AlertTriangleIcon className="h-5 w-5" />
+							Unload Order ORD-{unloadDialogOrderId} After Completion?
+						</DialogTitle>
+						<DialogDescription>
+							Loading complete ho chuki hai. Agar aap is order ko wapis hata rahe hain,
+							toh kripya reason likhein. Yeh history mein record hoga.
+						</DialogDescription>
+					</DialogHeader>
+					<div className="space-y-2 py-2">
+						<label className="text-xs font-semibold text-foreground">
+							Reason for Unloading / Removing (Mandatory) *
+						</label>
+						<textarea
+							value={unloadReason}
+							onChange={(e) => setUnloadReason(e.target.value)}
+							placeholder="e.g., Vehicle space full, Customer cancelled, Wrong package..."
+							rows={3}
+							className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+						/>
+					</div>
+					<DialogFooter className="gap-2 sm:gap-0">
+						<Button
+							variant="outline"
+							onClick={() => {
+								setUnloadDialogOrderId(null);
+								setUnloadReason("");
+							}}
+						>
+							Cancel
+						</Button>
+						<Button
+							onClick={handleConfirmUnloadAfterComplete}
+							disabled={markOrderLoadedMutation.isPending || unloadReason.trim().length < 3}
+							className="bg-amber-600 text-white hover:bg-amber-700 font-semibold"
+						>
+							{markOrderLoadedMutation.isPending ? "Recording..." : "Confirm Unload & Save Reason"}
 						</Button>
 					</DialogFooter>
 				</DialogContent>
