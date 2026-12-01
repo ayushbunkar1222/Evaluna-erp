@@ -353,13 +353,20 @@ export const loaderRouter = router({
 				];
 
 				if (trip.driverId) {
-					const [staffRow] = await db
-						.select({ id: staff.id })
-						.from(staff)
-						.where(eq(staff.user_id, trip.driverId))
+					const [driverUser] = await db
+						.select({ email: user.email })
+						.from(user)
+						.where(eq(user.id, trip.driverId))
 						.limit(1);
-					if (staffRow?.id) {
-						orderConditions.push(eq(orders.driver_id, staffRow.id));
+					if (driverUser?.email) {
+						const [staffRow] = await db
+							.select({ id: staff.id })
+							.from(staff)
+							.where(eq(staff.email, driverUser.email))
+							.limit(1);
+						if (staffRow?.id) {
+							orderConditions.push(eq(orders.driver_id, staffRow.id));
+						}
 					}
 				}
 
@@ -874,13 +881,20 @@ export const loaderRouter = router({
 								]),
 							];
 							if (t.driverId) {
-								const [staffRow] = await db
-									.select({ id: staff.id })
-									.from(staff)
-									.where(eq(staff.user_id, t.driverId))
+								const [driverUser] = await db
+									.select({ email: user.email })
+									.from(user)
+									.where(eq(user.id, t.driverId))
 									.limit(1);
-								if (staffRow?.id) {
-									conds.push(eq(orders.driver_id, staffRow.id));
+								if (driverUser?.email) {
+									const [staffRow] = await db
+										.select({ id: staff.id })
+										.from(staff)
+										.where(eq(staff.email, driverUser.email))
+										.limit(1);
+									if (staffRow?.id) {
+										conds.push(eq(orders.driver_id, staffRow.id));
+									}
 								}
 							}
 
