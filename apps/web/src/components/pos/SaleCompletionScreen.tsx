@@ -1845,13 +1845,13 @@ export function SaleCompletionScreen({
 														no physical signature.
 													</p>
 												</div>
-												<div className="flex flex-col items-center gap-1">
+												<div className="flex flex-col items-center gap-1 print:gap-0.5">
 													<img
 														src={`${typeof window !== "undefined" ? window.location.origin : ""}/upi-qr.png`}
 														alt="Scan & Pay UPI QR"
-														className="h-20 w-20 rounded border border-slate-200 bg-white p-1 object-contain"
+														className="h-16 w-16 print:h-14 print:w-14 rounded border border-slate-200 bg-white p-1 object-contain"
 													/>
-													<span className="font-bold text-[10px] text-slate-700 print:text-black">
+													<span className="font-bold text-[10px] print:text-[9px] text-slate-700 print:text-black">
 														Scan & Pay (UPI)
 													</span>
 												</div>
