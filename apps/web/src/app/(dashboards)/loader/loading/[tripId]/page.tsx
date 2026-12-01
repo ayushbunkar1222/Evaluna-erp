@@ -53,6 +53,7 @@ export default function TripLoadingDetailsPage({
 	const {
 		data: loadingData,
 		isLoading,
+		error,
 		refetch,
 	} = trpc.loader.getTripLoadingDetails.useQuery(
 		{ tripId: numericTripId },
@@ -111,8 +112,9 @@ export default function TripLoadingDetailsPage({
 								Trip Details Not Found
 							</h2>
 							<p className="text-xs text-muted-foreground leading-relaxed">
-								Trip #{Number.isNaN(numericTripId) ? tripId : numericTripId} is
-								either completed, removed, or not assigned to your loading queue.
+								{error?.message
+									? `Error: ${error.message}`
+									: `Trip #${Number.isNaN(numericTripId) ? tripId : numericTripId} is either completed, removed, or not assigned to your loading queue.`}
 							</p>
 						</div>
 						<div className="flex w-full flex-col sm:flex-row items-center justify-center gap-2 pt-2">
