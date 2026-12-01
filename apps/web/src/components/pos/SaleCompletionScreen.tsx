@@ -323,8 +323,8 @@ export function SaleCompletionScreen({
 				#printable-receipt { width: 80mm; margin: 0; padding: 0; }
 			`
 					: `
-				@media print { size: A4 portrait; margin: 20mm; }
-				body { width: 100%; margin: 0; padding: 0; font-family: sans-serif; font-size: 13px; color: #000; }
+				@page { size: A4 portrait; margin: 8mm; }
+				body { width: 100%; margin: 0; padding: 0; font-family: sans-serif; font-size: 11px; color: #000; }
 				#printable-receipt { width: 100%; margin: 0; padding: 0; }
 			`;
 
@@ -360,14 +360,15 @@ export function SaleCompletionScreen({
 						/* Remove fixed pixel column widths - let table auto-size */
 						.w-12, .w-20, .w-24, .w-28, .w-48 { width: auto !important; }
 
-						/* Keep the invoice logo at a fixed size (must beat the .w-12 auto rule) */
-						.invoice-logo { width: 48px !important; height: 48px !important; min-width: 48px !important; object-fit: cover !important; border-radius: 6px !important; flex-shrink: 0 !important; }
+						/* Keep the invoice logo & UPI QR at a fixed size (must beat the .w-12 auto rule) */
+						.invoice-logo { width: 44px !important; height: 44px !important; min-width: 44px !important; object-fit: cover !important; border-radius: 6px !important; flex-shrink: 0 !important; }
+						.h-14.w-14, .h-16.w-16, img[alt="Scan & Pay UPI QR"] { width: 56px !important; height: 56px !important; min-width: 56px !important; object-fit: contain !important; }
 
 						/* ── Spacing ── */
-						.mb-1 { margin-bottom: 4px !important; }
-						.mb-2 { margin-bottom: 8px !important; }
-						.mb-6 { margin-bottom: 20px !important; }
-						.mb-8 { margin-bottom: 28px !important; }
+						.mb-1 { margin-bottom: 3px !important; }
+						.mb-2 { margin-bottom: 6px !important; }
+						.mb-6 { margin-bottom: 10px !important; }
+						.mb-8 { margin-bottom: 12px !important; }
 						.mt-1 { margin-top: 4px !important; }
 						.mt-0\\.5 { margin-top: 2px !important; }
 						.mt-12 { margin-top: 40px !important; }
@@ -712,6 +713,17 @@ export function SaleCompletionScreen({
 								</Text>
 							</View>
 						</View>
+						{isA4 ? (
+							<View style={{ alignItems: "center", justifyContent: "center" }}>
+								<Image
+									src={`${typeof window !== "undefined" ? window.location.origin : ""}/upi-qr.png`}
+									style={{ width: 46, height: 46, marginBottom: 2 }}
+								/>
+								<Text style={{ fontSize: 7, fontWeight: "bold", color: "#1e3a8a" }}>
+									Scan & Pay (UPI)
+								</Text>
+							</View>
+						) : null}
 						<View style={styles.invoiceMeta}>
 							<Text style={styles.metaTitle}>TAX INVOICE / BILL</Text>
 							<Text style={styles.subtitle}>
@@ -1111,15 +1123,6 @@ export function SaleCompletionScreen({
 								<Text style={{ fontSize: 8, color: "#94a3b8" }}>
 									• This is a computer generated invoice and requires no
 									physical signature.
-								</Text>
-							</View>
-							<View style={{ alignItems: "center" }}>
-								<Image
-									src={`${typeof window !== "undefined" ? window.location.origin : ""}/upi-qr.png`}
-									style={{ width: 62, height: 62, marginBottom: 4 }}
-								/>
-								<Text style={{ fontSize: 8, fontWeight: "bold", color: "#1e3a8a" }}>
-									Scan & Pay (UPI)
 								</Text>
 							</View>
 							<View style={{ alignItems: "center" }}>
@@ -1549,6 +1552,16 @@ export function SaleCompletionScreen({
 														</div>
 													</div>
 												</div>
+												<div className="flex flex-col items-center gap-0.5">
+													<img
+														src={`${typeof window !== "undefined" ? window.location.origin : ""}/upi-qr.png`}
+														alt="Scan & Pay UPI QR"
+														className="h-12 w-12 print:h-12 print:w-12 rounded border border-slate-200 bg-white p-0.5 object-contain"
+													/>
+													<span className="font-bold text-[8px] text-slate-700 print:text-black">
+														Scan & Pay (UPI)
+													</span>
+												</div>
 												<div className="text-right">
 													<div className="mb-1 font-bold text-[10px] text-blue-800 uppercase tracking-widest">
 														Bill & Tax Invoice
@@ -1844,16 +1857,6 @@ export function SaleCompletionScreen({
 														• This is a computer generated invoice and requires
 														no physical signature.
 													</p>
-												</div>
-												<div className="flex flex-col items-center gap-1 print:gap-0.5">
-													<img
-														src={`${typeof window !== "undefined" ? window.location.origin : ""}/upi-qr.png`}
-														alt="Scan & Pay UPI QR"
-														className="h-16 w-16 print:h-14 print:w-14 rounded border border-slate-200 bg-white p-1 object-contain"
-													/>
-													<span className="font-bold text-[10px] print:text-[9px] text-slate-700 print:text-black">
-														Scan & Pay (UPI)
-													</span>
 												</div>
 												<div className="space-y-6 text-right">
 													<div className="inline-block w-48 border-slate-300 border-b pb-1 text-center font-medium text-slate-500 text-xs italic">
