@@ -353,7 +353,14 @@ export const loaderRouter = router({
 				];
 
 				if (trip.driverId) {
-					orderConditions.push(eq(orders.driver_id, trip.driverId));
+					const [staffRow] = await db
+						.select({ id: staff.id })
+						.from(staff)
+						.where(eq(staff.user_id, trip.driverId))
+						.limit(1);
+					if (staffRow?.id) {
+						orderConditions.push(eq(orders.driver_id, staffRow.id));
+					}
 				}
 
 				tripOrders = await db
@@ -753,6 +760,7 @@ export const loaderRouter = router({
 						"loaded",
 						"loading",
 						"active",
+						"out_for_delivery",
 						"in_transit",
 						"dispatched",
 						"completed",
@@ -866,7 +874,14 @@ export const loaderRouter = router({
 								]),
 							];
 							if (t.driverId) {
-								conds.push(eq(orders.driver_id, t.driverId));
+								const [staffRow] = await db
+									.select({ id: staff.id })
+									.from(staff)
+									.where(eq(staff.user_id, t.driverId))
+									.limit(1);
+								if (staffRow?.id) {
+									conds.push(eq(orders.driver_id, staffRow.id));
+								}
 							}
 
 							const rows = await db
