@@ -100,14 +100,40 @@ export default function TripLoadingDetailsPage({
 
 	if (!loadingData) {
 		return (
-			<div className="space-y-4">
-				<Link href="/loader/loading">
-					<Button variant="outline" size="sm" className="gap-2 text-xs">
-						<ArrowLeftIcon className="h-4 w-4" /> Back to Loading Queue
-					</Button>
-				</Link>
-				<p className="text-muted-foreground">Trip details not found.</p>
-			</div>
+			<PageTransition className="flex min-h-[60vh] items-center justify-center p-4">
+				<Card className="w-full max-w-md border-border/60 shadow-lg">
+					<CardContent className="flex flex-col items-center justify-center p-6 text-center space-y-4">
+						<div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400">
+							<TruckIcon className="h-7 w-7" />
+						</div>
+						<div className="space-y-1.5">
+							<h2 className="text-lg font-bold tracking-tight text-foreground">
+								Trip Details Not Found
+							</h2>
+							<p className="text-xs text-muted-foreground leading-relaxed">
+								Trip #{Number.isNaN(numericTripId) ? tripId : numericTripId} is
+								either completed, removed, or not assigned to your loading queue.
+							</p>
+						</div>
+						<div className="flex w-full flex-col sm:flex-row items-center justify-center gap-2 pt-2">
+							<Link href="/loader/loading" className="w-full sm:w-auto">
+								<Button className="w-full gap-2 text-xs font-semibold">
+									<ArrowLeftIcon className="h-4 w-4" />
+									Back to Loading Queue
+								</Button>
+							</Link>
+							<Button
+								type="button"
+								variant="outline"
+								onClick={() => refetch()}
+								className="w-full sm:w-auto gap-2 text-xs font-semibold"
+							>
+								Retry
+							</Button>
+						</div>
+					</CardContent>
+				</Card>
+			</PageTransition>
 		);
 	}
 

@@ -38,9 +38,9 @@ import { useTRPC } from "@/lib/trpc/client";
 export default function LoadingHistoryPage() {
 	const trpc = useTRPC();
 	const [searchQuery, setSearchQuery] = useState("");
-	const [startDate, setStartDate] = useState(getTodayStr());
-	const [endDate, setEndDate] = useState(getTodayStr());
-	const [datePreset, setDatePreset] = useState("today");
+	const [startDate, setStartDate] = useState("");
+	const [endDate, setEndDate] = useState("");
+	const [datePreset, setDatePreset] = useState("all");
 	const [expandedTripId, setExpandedTripId] = useState<number | null>(null);
 
 	const {

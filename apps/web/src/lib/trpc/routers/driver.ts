@@ -951,6 +951,15 @@ export const driverRouter = router({
 						(matchingOrder as any)?.shipping_address ||
 						"N/A";
 
+					const resolvedCustLatitude =
+						s.customer?.latitude ||
+						matchingOrder?.customer?.latitude ||
+						null;
+					const resolvedCustLongitude =
+						s.customer?.longitude ||
+						matchingOrder?.customer?.longitude ||
+						null;
+
 					return {
 						id: s.id,
 						trip_id: trip.id,
@@ -964,6 +973,8 @@ export const driverRouter = router({
 						address: resolvedCustAddress,
 						customerName: resolvedCustName,
 						phone: resolvedCustPhone,
+						latitude: resolvedCustLatitude,
+						longitude: resolvedCustLongitude,
 						orderId: formattedOrderIds,
 						orderIds: orderIdList,
 						ordersCount: matchingOrders.length,
@@ -1205,6 +1216,7 @@ export const driverRouter = router({
 			const allowedStatuses = [
 				"active",
 				"out_for_delivery",
+				"in_transit",
 				"loaded",
 				"ready_for_loading",
 				"pending",
@@ -1594,6 +1606,15 @@ export const driverRouter = router({
 						? new Date(stopRawDate).toISOString().split("T")[0]
 						: new Date().toISOString().split("T")[0];
 
+					const resolvedCustLatitude =
+						s.customer?.latitude ||
+						matchingOrder?.customer?.latitude ||
+						null;
+					const resolvedCustLongitude =
+						s.customer?.longitude ||
+						matchingOrder?.customer?.longitude ||
+						null;
+
 					return {
 						id: s.id,
 						trip_id: s.trip_id,
@@ -1609,6 +1630,8 @@ export const driverRouter = router({
 						customerName: resolvedCustName,
 						address: resolvedCustAddress,
 						phone: resolvedCustPhone,
+						latitude: resolvedCustLatitude,
+						longitude: resolvedCustLongitude,
 						orderId: formattedOrderIds,
 						orderIds: orderIdList,
 						ordersCount: matchingOrders.length,
@@ -3319,6 +3342,94 @@ export const driverRouter = router({
 					tripId,
 					tripStatus,
 				},
+			};
+		}),
+
+	searchCustomersForLocation: protectedProcedure
+		.input(
+			z.object({
+				search: z.string().optional(),
+				limit: z.number().default(40),
+			}),
+		)
+		.query(async ({ input }) => {
+			const search = (input.search || "").trim();
+			const conditions = [];
+
+			if (search) {
+				conditions.push(
+					or(
+						ilike(customers.name, `%${search}%`),
+						ilike(customers.phone, `%${search}%`),
+						ilike(customers.code, `%${search}%`),
+						ilike(customers.address, `%${search}%`),
+						ilike(customers.city, `%${search}%`),
+					),
+				);
+			}
+
+			const results = await db
+				.select({
+					id: customers.id,
+					name: customers.name,
+					phone: customers.phone,
+					code: customers.code,
+					address: customers.address,
+					city: customers.city,
+					pincode: customers.pincode,
+					latitude: customers.latitude,
+					longitude: customers.longitude,
+					route_id: customers.route_id,
+					updated_at: customers.updated_at,
+				})
+				.from(customers)
+				.where(conditions.length > 0 ? and(...conditions) : undefined)
+				.orderBy(desc(customers.updated_at), asc(customers.name))
+				.limit(input.limit);
+
+			return results;
+		}),
+
+	updateCustomerLocation: protectedProcedure
+		.input(
+			z.object({
+				customerId: z.number(),
+				latitude: z.string(),
+				longitude: z.string(),
+				address: z.string().optional(),
+			}),
+		)
+		.mutation(async ({ input }) => {
+			const [existing] = await db
+				.select({ id: customers.id, name: customers.name })
+				.from(customers)
+				.where(eq(customers.id, input.customerId))
+				.limit(1);
+
+			if (!existing) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Customer not found",
+				});
+			}
+
+			await db
+				.update(customers)
+				.set({
+					latitude: input.latitude.trim(),
+					longitude: input.longitude.trim(),
+					...(input.address && input.address.trim()
+						? { address: input.address.trim() }
+						: {}),
+					updated_at: new Date(),
+				})
+				.where(eq(customers.id, input.customerId));
+
+			return {
+				success: true,
+				customerId: input.customerId,
+				latitude: input.latitude.trim(),
+				longitude: input.longitude.trim(),
 			};
 		}),
 });

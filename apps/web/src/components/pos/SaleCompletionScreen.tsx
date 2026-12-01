@@ -1697,7 +1697,7 @@ export function SaleCompletionScreen({
 															return (
 																<tr
 																	key={idx}
-																	className="transition-colors even:bg-slate-50/50 hover:bg-slate-50/30 print:even:bg-transparent"
+																	className="transition-all duration-150 even:bg-slate-50/50 hover:bg-blue-50/80 hover:scale-[1.01] hover:shadow-xs print:even:bg-transparent"
 																>
 																	<td className="px-4 py-2.5 text-center font-medium text-slate-400 print:text-slate-800">
 																		{idx + 1}
