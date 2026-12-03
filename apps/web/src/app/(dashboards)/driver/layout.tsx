@@ -5,6 +5,7 @@ import {
 	History,
 	IndianRupee,
 	LayoutDashboard,
+	MapPin,
 	Navigation,
 	QrCode,
 	Truck,
@@ -22,6 +23,11 @@ const driverNavItems: NavItem[] = [
 		href: "/driver/delivery",
 		labelKey: "Live Delivery & Bill",
 		icon: IndianRupee,
+	},
+	{
+		href: "/driver/customer-locations",
+		labelKey: "Tag Shop Location",
+		icon: MapPin,
 	},
 	{
 		href: "/driver/scanner",

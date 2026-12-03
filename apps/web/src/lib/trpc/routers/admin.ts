@@ -49,6 +49,7 @@ import {
 	scheduleBackgroundAuditCompression,
 } from "@/lib/audit-compression";
 import { auditDb, ensureAuditDbSchema, isSplitAuditDb } from "@/lib/audit-db";
+import { cachedQuery } from "@/lib/cache/redis-cache";
 import { roleProcedure, router } from "../init";
 
 // ── Access tiers ─────────────────────────────────────────────────────────────
@@ -303,6 +304,10 @@ export const adminRouter = router({
 		.query(async ({ ctx, input }) => {
 			const db = ctx.db;
 			const branchId = branchScope(ctx, input.branch_id);
+			return cachedQuery(
+				`admin:dashboard_stats:${branchId ?? "all"}`,
+				60,
+				async () => {
 			const inBranch = (column: any) =>
 				branchId !== null ? eq(column, branchId) : undefined;
 
@@ -387,6 +392,8 @@ export const adminRouter = router({
 				totalReceivables: toNumber(optRow?.total_receivables),
 				totalPayables: toNumber(optRow?.total_payables),
 			};
+				},
+			);
 		}),
 
 	/** Monthly revenue vs expense series for the dashboard chart. */

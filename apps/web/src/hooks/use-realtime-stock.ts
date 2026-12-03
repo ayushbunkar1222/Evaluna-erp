@@ -23,8 +23,9 @@ export function useRealtimeStock() {
 			return;
 		}
 
-		let eventSource: EventSource | null = null;
-		let isMounted = true;
+		// Disabled persistent SSE (/api/customer/stock-events) to prevent 5+ min idle Vercel serverless compute usage.
+		// Stock loads fresh when pages open / refresh.
+		return;
 
 		function connect() {
 			if (!isMounted) return;

@@ -22,6 +22,11 @@ const CATALOG_CACHE_PROCEDURES = new Set([
 	"pos.catalog",
 	"customer.browseProducts",
 	"discounts.listDailyOffers",
+	"customers.list",
+	"warehouses.list",
+	"suppliers.list",
+	"vehicles.list",
+	"staff.list",
 ]);
 
 export async function GET(req: Request) {
