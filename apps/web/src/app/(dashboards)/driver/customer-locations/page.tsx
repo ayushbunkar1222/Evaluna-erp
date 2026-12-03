@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { trpc } from "@/app/_trpc/client";
+import { useTRPC } from "@/lib/trpc/client";
 import {
 	Search,
 	MapPin,
@@ -18,6 +18,7 @@ import {
 import { toast } from "sonner";
 
 export default function CustomerLocationTaggerPage() {
+	const trpc = useTRPC();
 	const [search, setSearch] = useState("");
 	const [taggingId, setTaggingId] = useState<number | null>(null);
 	const [accuracyInfo, setAccuracyInfo] = useState<string | null>(null);
