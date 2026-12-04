@@ -31,6 +31,10 @@ import {
 	lockOrUpdateDailyPrice,
 } from "@/lib/daily-pricing";
 import { stockLedger } from "@/lib/db/schema";
+import {
+	clearMemoryCacheByPrefix,
+	invalidateCache,
+} from "@/lib/cache/redis-cache";
 import { notifyStockChanged } from "@/lib/inventory/stock-event-bus";
 import {
 	autoRecoverMissingProductImages,
@@ -543,9 +547,16 @@ export const inventoryRouter = router({
 					);
 				}
 
-				// Also invalidate server-side browse cache so customer dashboard sees updated stock/price immediately
+				// Also invalidate server-side browse & POS catalog caches so Sales & Customer see updated stock/price immediately
 				try {
 					invalidateBrowseProductsCache();
+					clearMemoryCacheByPrefix("pos:catalog:");
+					await invalidateCache(
+						`pos:catalog:${input.branchId}`,
+						"pos:catalog:all",
+						"pos:catalog:0",
+						"pos:catalog:1",
+					);
 				} catch (_) {}
 
 				return { success: true };
@@ -815,6 +826,17 @@ export const inventoryRouter = router({
 					unit_cost: "0",
 					total_cost: "0",
 				});
+
+				try {
+					invalidateBrowseProductsCache();
+					clearMemoryCacheByPrefix("pos:catalog:");
+					await invalidateCache(
+						`pos:catalog:${input.branch_id}`,
+						"pos:catalog:all",
+						"pos:catalog:0",
+						"pos:catalog:1",
+					);
+				} catch (_) {}
 
 				return { success: true, adjustment: adj };
 			});

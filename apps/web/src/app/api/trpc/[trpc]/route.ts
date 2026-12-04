@@ -19,7 +19,6 @@ const STATIC_CACHE_PROCEDURES = new Set([
 ]);
 
 const CATALOG_CACHE_PROCEDURES = new Set([
-	"pos.catalog",
 	"customer.browseProducts",
 	"discounts.listDailyOffers",
 	"customers.list",

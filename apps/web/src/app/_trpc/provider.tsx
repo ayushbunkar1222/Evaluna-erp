@@ -16,7 +16,6 @@ import { trpc } from "@/lib/trpc/client";
 const RQ_PERSIST_KEY = "evaluna_rq_cache_v1";
 const RQ_PERSIST_MAX_AGE_MS = 15 * 60 * 1000; // 15 minutes
 const PERSISTABLE_QUERY_ROOTS = new Set([
-	"pos",
 	"categories",
 	"branches",
 	"delivery",

@@ -506,10 +506,10 @@ function POSContent() {
 	);
 
 	const { data: catalog, isLoading } = trpc.pos.catalog.useQuery(undefined, {
-		staleTime: 60 * 1000, // 60s client cache — invalidated optimistically on checkout
+		staleTime: 15 * 1000, // 15s client cache — refreshes on mount so Warehouse updates appear immediately
 		gcTime: 15 * 60 * 1000,
 		refetchOnWindowFocus: false,
-		refetchOnMount: false,
+		refetchOnMount: "always",
 	});
 
 	const { data: salesSummary } = trpc.orders.getDashboardSummary.useQuery(

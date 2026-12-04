@@ -17,7 +17,11 @@ import {
 	sum,
 } from "drizzle-orm";
 import { z } from "zod";
-import { cachedQuery } from "@/lib/cache/redis-cache";
+import {
+	cachedQuery,
+	clearMemoryCacheByPrefix,
+	invalidateCache,
+} from "@/lib/cache/redis-cache";
 import { db } from "@/lib/db";
 import { protectedProcedure, router } from "@/lib/trpc/init";
 import { toBilingualProductName } from "@/lib/utils/hindi-transliteration";
@@ -246,6 +250,15 @@ export const productsRouter = router({
 					is_weighted: input.is_weighted,
 				})
 				.returning();
+			try {
+				clearMemoryCacheByPrefix("pos:catalog:");
+				await invalidateCache(
+					"products:dashboard_stats",
+					"pos:catalog:all",
+					"pos:catalog:0",
+					"pos:catalog:1",
+				);
+			} catch (_) {}
 			return product;
 		}),
 
@@ -280,7 +293,7 @@ export const productsRouter = router({
 			if (data.price !== undefined) updates.price = data.price.toString();
 
 			const staffId = await resolveStaffId(db, ctx.user.email);
-			return await db.transaction(async (tx: any) => {
+			const updatedProduct = await db.transaction(async (tx: any) => {
 				// Snapshot the old price BEFORE the update so the log is accurate.
 				const [before] = await tx
 					.select({ price: products.price })
@@ -325,6 +338,16 @@ export const productsRouter = router({
 				}
 				return product;
 			});
+			try {
+				clearMemoryCacheByPrefix("pos:catalog:");
+				await invalidateCache(
+					"products:dashboard_stats",
+					"pos:catalog:all",
+					"pos:catalog:0",
+					"pos:catalog:1",
+				);
+			} catch (_) {}
+			return updatedProduct;
 		}),
 
 	delete: protectedProcedure
@@ -343,6 +366,15 @@ export const productsRouter = router({
 				entityId: input.id,
 				newValues: { reason: input.reason || "Deleted by manager" },
 			});
+			try {
+				clearMemoryCacheByPrefix("pos:catalog:");
+				await invalidateCache(
+					"products:dashboard_stats",
+					"pos:catalog:all",
+					"pos:catalog:0",
+					"pos:catalog:1",
+				);
+			} catch (_) {}
 			return { success: true };
 		}),
 
