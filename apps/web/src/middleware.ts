@@ -524,15 +524,12 @@ export const config = {
 	runtime: "nodejs",
 	matcher: [
 		/*
-		 * Match all request paths except for the ones starting with:
-		 * - _next/static (static files)
-		 * - _next/image (image optimization files)
-		 * - favicon.ico (favicon file)
-		 * - public folder
-		 * - api/trpc (tRPC handles its own auth via router context - bypasses middleware CPU)
-		 * - api/auth (Better Auth handles its own endpoints)
-		 * - manifest.json, sw.js
+		 * Match all request paths except:
+		 * - Root homepage ($) and public marketing/catalog pages (bots & guests skip middleware with 0 CPU)
+		 * - _next/static, _next/image, favicon.ico, manifest.json, sw.js, offline.html, robots.txt, sitemap.xml
+		 * - public/, api/trpc, api/auth, api/og, api/products/images, api/customer/stock-events
+		 * - Static asset extensions (.jpg, .png, .svg, .webp, .ico, .woff2, etc.)
 		 */
-		"/((?!_next/static|_next/image|favicon.ico|manifest.json|sw.js|public/|api/trpc|api/auth).*)",
+		"/((?!$|_next/static|_next/image|favicon\\.ico|manifest\\.json|sw\\.js|offline\\.html|robots\\.txt|sitemap\\.xml|public/|api/trpc|api/auth|api/og|api/products/images|api/customer/stock-events|products(?:/|$)|cart(?:/|$)|about(?:/|$)|features(?:/|$)|solutions(?:/|$)|pricing(?:/|$)|careers(?:/|$)|blog(?:/|$)|resources(?:/|$)|contact(?:/|$)|privacy(?:/|$)|terms(?:/|$)|status(?:/|$)|docs(?:/|$)|demo(?:/|$)|.*\\.(?:jpg|jpeg|png|gif|svg|webp|ico|ttf|woff|woff2|json|txt|xml|mp3|mp4)$).*)",
 	],
 };

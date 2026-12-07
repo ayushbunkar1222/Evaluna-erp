@@ -4,8 +4,59 @@ import { getSiteUrl } from "@/lib/seo";
 export default function robots(): MetadataRoute.Robots {
 	const siteUrl = getSiteUrl();
 
+	const blockedBots = [
+		"GPTBot",
+		"ChatGPT-User",
+		"OAI-SearchBot",
+		"CCBot",
+		"anthropic-ai",
+		"ClaudeBot",
+		"Claude-Web",
+		"PerplexityBot",
+		"Perplexity-User",
+		"Google-Extended",
+		"Applebot-Extended",
+		"Bytespider",
+		"Diffbot",
+		"Cohere-ai",
+		"FacebookBot",
+		"meta-externalagent",
+		"Amazonbot",
+		"YouBot",
+		"DuckAssistBot",
+		"Timpibot",
+		"Webzio-Extended",
+		"img2dataset",
+		"Omgilibot",
+		"AhrefsBot",
+		"SemrushBot",
+		"MJ12bot",
+		"DotBot",
+		"BLEXBot",
+		"DataForSeoBot",
+		"Barkrowler",
+		"SeznamBot",
+		"Screaming Frog SEO Spider",
+		"SiteAuditBot",
+		"ZoominfoBot",
+		"LinkpadBot",
+		"MegaIndex",
+		"SerpstatBot",
+		"rogerbot",
+		"PetalBot",
+		"YandexBot",
+		"Baiduspider",
+		"Sogou",
+		"YisouSpider",
+		"360Spider",
+	];
+
 	return {
 		rules: [
+			...blockedBots.map((bot) => ({
+				userAgent: bot,
+				disallow: ["/"],
+			})),
 			{
 				userAgent: "*",
 				allow: [

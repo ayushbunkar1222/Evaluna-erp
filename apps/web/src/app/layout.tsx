@@ -1,17 +1,14 @@
 import type { Metadata } from "next";
 import Script from "next/script";
 import { Inter, Noto_Sans_Devanagari } from "next/font/google";
-import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getMessages } from "next-intl/server";
 import { Toaster } from "sonner";
 import TRPCProvider from "@/app/_trpc/provider";
+import { ClientIntlProvider } from "@/components/ClientIntlProvider";
 import { CookieConsent } from "@/components/cookie-consent";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { SmoothScrollProvider } from "@/components/SmoothScrollProvider";
 import { ThemeProvider } from "@/components/theme-provider";
-import { defaultLocale, type Locale } from "@/i18n/config";
-import enMessages from "@/messages/en";
-import hiMessages from "@/messages/hi";
+import { defaultLocale } from "@/i18n/config";
 import {
 	constructMetadata,
 	generateOrganizationSchema,
@@ -27,11 +24,6 @@ const notoDevanagari = Noto_Sans_Devanagari({
 	weight: ["400", "500", "600", "700"],
 	display: "swap",
 });
-
-const fallbackMessages: Record<Locale, any> = {
-	en: enMessages,
-	hi: hiMessages,
-};
 
 const baseSeo = constructMetadata({
 	title: "Evaluna ERP — Enterprise Resource Planning & POS Billing System",
@@ -55,34 +47,17 @@ export const metadata: Metadata = {
 	},
 };
 
-export default async function RootLayout({
+export default function RootLayout({
 	children,
 }: {
 	children: React.ReactNode;
 }) {
-	let locale: Locale = defaultLocale;
-	let messages: any = enMessages;
-
-	try {
-		const resolvedLocale = await getLocale();
-		if (resolvedLocale === "hi" || resolvedLocale === "en") {
-			locale = resolvedLocale as Locale;
-		}
-		messages = await getMessages();
-	} catch {
-		messages = fallbackMessages[locale] || enMessages;
-	}
-
-	if (!messages || Object.keys(messages).length === 0) {
-		messages = fallbackMessages[locale] || enMessages;
-	}
-
 	const orgSchema = generateOrganizationSchema();
 	const webSiteSchema = generateWebSiteSchema();
 	const appSchema = generateSoftwareApplicationSchema();
 
 	return (
-		<html lang={locale} suppressHydrationWarning>
+		<html lang={defaultLocale} suppressHydrationWarning>
 			<head suppressHydrationWarning>
 				<link rel="manifest" href="/manifest.json" />
 				<link rel="icon" type="image/png" href="/logo.png" />
@@ -146,7 +121,7 @@ export default async function RootLayout({
 						})();`,
 					}}
 				/>
-				<NextIntlClientProvider locale={locale} messages={messages}>
+				<ClientIntlProvider>
 					<ThemeProvider
 						attribute="class"
 						defaultTheme="system"
@@ -162,7 +137,7 @@ export default async function RootLayout({
 							</SmoothScrollProvider>
 						</TRPCProvider>
 					</ThemeProvider>
-				</NextIntlClientProvider>
+				</ClientIntlProvider>
 			</body>
 		</html>
 	);
