@@ -18,6 +18,7 @@ import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import { isEmailVerificationExcluded } from "@/lib/auth-allowlist";
 import { db } from "@/lib/db";
 import { ROLE_DASHBOARD_MAP, type Role } from "@/lib/permissions";
 import { getCanonicalDashboardRoute } from "@/lib/rbac-config";
@@ -110,13 +111,10 @@ export async function login(formData: FormData) {
 	const rememberMe =
 		rememberMeRaw === "on" || rememberMeRaw === "true" || rememberMeRaw === "1";
 
-	const isEvalunaAccount =
-		!!predefinedAccounts[email] ||
-		email.endsWith("@evaluna.com") ||
-		email.endsWith("@evaluna.dev");
-
-	const isVerificationBypassed =
-		isEvalunaAccount || email === "naitiksahu6323@gmail.com";
+	const isVerificationBypassed = isEmailVerificationExcluded(
+		email,
+		predefinedAccounts,
+	);
 
 	let user:
 		| Awaited<ReturnType<typeof auth.api.signInEmail>>["user"]
@@ -407,12 +405,14 @@ export async function login(formData: FormData) {
 		return { success: false, error: "invalid-credentials" };
 	}
 
-	// Server-side verification check:
-	// Bypass verification check for internal @evaluna organization accounts & whitelisted accounts
+	// Server-side one-time verification check:
+	// Excluded accounts (@evaluna.com, @evaluna.dev, predefined, Naitik) bypass verification.
+	// Normal users must verify their email via OTP once; after emailVerified=true, no OTP is ever required again.
 	if (!user.emailVerified && !isVerificationBypassed) {
 		try {
 			await auth.api.signOut({ headers: reqHeaders });
 		} catch {}
+		await requestEmailOTPAction(email);
 		return {
 			success: false,
 			error: "email-not-verified",
@@ -420,37 +420,7 @@ export async function login(formData: FormData) {
 		};
 	}
 
-	// 2FA Challenge: All external accounts require secondary email OTP factor on untrusted devices.
-	// Internal @evaluna staff accounts and recognized 3-day trusted devices bypass OTP.
-	let isTrusted = false;
-	if (!isVerificationBypassed) {
-		try {
-			const cookieStore = await cookies();
-			const deviceToken = cookieStore.get(TRUSTED_DEVICE_COOKIE_NAME)?.value;
-			isTrusted = verifyTrustedDeviceToken(deviceToken, user.id);
-		} catch {}
-
-		if (!isTrusted) {
-			// CRITICAL: Prevent unauthorized access prior to OTP entry.
-			// Clear any active session and stale 2FA tokens.
-			try {
-				await auth.api.signOut({ headers: reqHeaders });
-			} catch {}
-			try {
-				const cookieStore = await cookies();
-				cookieStore.delete("evaluna_2fa_verified");
-				cookieStore.delete("evaluna.session_token");
-				cookieStore.delete("__Secure-evaluna.session_token");
-			} catch {}
-
-			await sendTwoFactorOTPAction(email);
-			return {
-				success: true,
-				requires2FA: true,
-				email,
-			};
-		}
-	}
+	const isTrusted = true;
 
 	// For evaluna staff/demo accounts or recognized trusted devices, set 2FA cookie immediately
 	try {
@@ -811,6 +781,13 @@ export async function requestEmailOTPAction(email: string) {
 		return { success: false, error: "Please enter a valid email address." };
 	}
 
+	if (isEmailVerificationExcluded(normalizedEmail, predefinedAccounts)) {
+		return {
+			success: false,
+			error: "Email verification is not required for this account.",
+		};
+	}
+
 	try {
 		const [user] = await db
 			.select()
@@ -825,7 +802,23 @@ export async function requestEmailOTPAction(email: string) {
 			};
 		}
 
+		// Rate limit: reuse active OTP if created < 45 seconds ago
+		const [existingOtp] = await db
+			.select()
+			.from(verificationTable)
+			.where(eq(verificationTable.identifier, `email-otp:${normalizedEmail}`))
+			.orderBy(desc(verificationTable.createdAt))
+			.limit(1);
+
+		if (
+			existingOtp?.createdAt &&
+			Date.now() - new Date(existingOtp.createdAt).getTime() < 45_000
+		) {
+			return { success: true };
+		}
+
 		const otp = Math.floor(100000 + Math.random() * 900000).toString();
+		const otpHash = crypto.createHash("sha256").update(otp).digest("hex");
 
 		await db
 			.delete(verificationTable)
@@ -834,7 +827,7 @@ export async function requestEmailOTPAction(email: string) {
 		await db.insert(verificationTable).values({
 			id: crypto.randomUUID(),
 			identifier: `email-otp:${normalizedEmail}`,
-			value: otp,
+			value: otpHash,
 			expiresAt: new Date(Date.now() + 5 * 60 * 1000), // 5 minutes
 		});
 
@@ -875,7 +868,12 @@ export async function verifyEmailOTPAction(
 			.orderBy(desc(verificationTable.createdAt))
 			.limit(1);
 
-		if (!record || record.value !== trimmedOtp) {
+		const trimmedHash = crypto
+			.createHash("sha256")
+			.update(trimmedOtp)
+			.digest("hex");
+
+		if (!record || record.value !== trimmedHash) {
 			return {
 				success: false,
 				error: "Invalid verification code. Please check and try again.",
