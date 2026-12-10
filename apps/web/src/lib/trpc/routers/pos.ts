@@ -558,24 +558,21 @@ export const posRouter = router({
 					})
 					.returning();
 
-				// Insert items and collect items to deduct from stock
-				const itemsToDeduct: any[] = [];
-				for (const item of input.items) {
-					const pid = Number(item.id || item.productId);
-					const qty = Number(item.qty || item.quantity);
-					const prc = String(item.price || "0");
-					await tx.insert(orderItems).values({
-						order_id: order.id,
-						product_id: pid,
-						quantity: qty,
-						price: prc,
-					});
-					itemsToDeduct.push({
-						productId: pid,
-						quantity: qty,
-						price: prc,
-					});
+				// Batch insert items and collect items to deduct from stock (1 DB round-trip instead of N)
+				const itemsToInsert = input.items.map((item) => ({
+					order_id: order.id,
+					product_id: Number(item.id || item.productId),
+					quantity: Number(item.qty || item.quantity),
+					price: String(item.price || "0"),
+				}));
+				if (itemsToInsert.length > 0) {
+					await tx.insert(orderItems).values(itemsToInsert);
 				}
+				const itemsToDeduct = itemsToInsert.map((row) => ({
+					productId: row.product_id,
+					quantity: row.quantity,
+					price: row.price,
+				}));
 
 				// Deduct stock and record in stock ledger so products on hold are deducted from available warehouse stock
 				if (itemsToDeduct.length > 0) {

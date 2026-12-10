@@ -41,6 +41,8 @@ export function TRPCReactProvider({ children }: { children: React.ReactNode }) {
 				httpBatchLink({
 					url: `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/api/trpc`,
 					transformer: superjson,
+					maxURLLength: 2048,
+					maxItems: 10,
 				}),
 			],
 		}),

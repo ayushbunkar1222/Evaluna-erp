@@ -21,11 +21,6 @@ const STATIC_CACHE_PROCEDURES = new Set([
 const CATALOG_CACHE_PROCEDURES = new Set([
 	"customer.browseProducts",
 	"discounts.listDailyOffers",
-	"customers.list",
-	"warehouses.list",
-	"suppliers.list",
-	"vehicles.list",
-	"staff.list",
 ]);
 
 export async function GET(req: Request) {

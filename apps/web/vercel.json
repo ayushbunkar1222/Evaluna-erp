@@ -3,12 +3,12 @@
   "regions": ["sin1"],
   "redirects": [
     {
-      "source": "/((?!robots\\.txt).*)",
+      "source": "/((?!robots\\.txt|api/).*)",
       "has": [
         {
           "type": "header",
           "key": "user-agent",
-          "value": ".*(GPTBot|ChatGPT-User|OAI-SearchBot|CCBot|anthropic-ai|ClaudeBot|Claude-Web|PerplexityBot|Perplexity-User|Google-Extended|Applebot-Extended|Bytespider|Diffbot|Cohere-ai|FacebookBot|meta-externalagent|Amazonbot|YouBot|DuckAssistBot|Timpibot|Webzio-Extended|img2dataset|Omgilibot|AhrefsBot|SemrushBot|MJ12bot|DotBot|BLEXBot|DataForSeoBot|Barkrowler|SeznamBot|Screaming Frog|SiteAuditBot|ZoominfoBot|LinkpadBot|MegaIndex|SerpstatBot|rogerbot|PetalBot|YandexBot|Baiduspider|Sogou|YisouSpider|360Spider|CensysInspect|Shodan|Nuclei|Nikto|sqlmap|ZmEu|Masscan|python-requests|python-urllib|aiohttp|httpx|Go-http-client|curl/|wget/|libwww-perl|okhttp|scrapy|PhantomJS|HeadlessChrome|Playwright|Puppeteer|Selenium).*"
+          "value": ".*(GPTBot|ChatGPT-User|OAI-SearchBot|CCBot|anthropic-ai|ClaudeBot|Claude-Web|PerplexityBot|Perplexity-User|Google-Extended|Applebot-Extended|Bytespider|Diffbot|Cohere-ai|FacebookBot|meta-externalagent|Amazonbot|YouBot|DuckAssistBot|Timpibot|Webzio-Extended|img2dataset|Omgilibot|AhrefsBot|SemrushBot|MJ12bot|DotBot|BLEXBot|DataForSeoBot|Barkrowler|SeznamBot|Screaming Frog|SiteAuditBot|ZoominfoBot|LinkpadBot|MegaIndex|SerpstatBot|rogerbot|PetalBot|YandexBot|Baiduspider|Sogou|YisouSpider|360Spider|CensysInspect|Shodan|Nuclei|Nikto|sqlmap|ZmEu|Masscan|python-requests|python-urllib|aiohttp|httpx|Go-http-client|scrapy|PhantomJS|HeadlessChrome|Playwright|Puppeteer|Selenium).*"
         }
       ],
       "destination": "/robots.txt",

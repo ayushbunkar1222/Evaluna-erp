@@ -13,7 +13,7 @@ import { productImageUploadRoot } from "../../upload/route";
  * Uses HTTP caching headers for fast delivery.
  */
 export async function GET(
-	_req: Request,
+	req: Request,
 	{ params }: { params: Promise<{ id: string }> },
 ) {
 	try {
@@ -39,7 +39,13 @@ export async function GET(
 				);
 
 		const [row] = await db
-			.select()
+			.select({
+				id: attachments.id,
+				storage_path: attachments.storage_path,
+				file_name: attachments.file_name,
+				mime_type: attachments.mime_type,
+				file_data: attachments.file_data,
+			})
 			.from(attachments)
 			.where(whereCondition)
 			.limit(1);
@@ -104,13 +110,24 @@ export async function GET(
 			return NextResponse.json({ error: "Image file content missing" }, { status: 404 });
 		}
 
+		const etag = `"img-${row.id}-${data.length}"`;
+		const cacheHeaders = {
+			"ETag": etag,
+			"Cache-Control": "public, max-age=31536000, immutable",
+			"CDN-Cache-Control": "public, max-age=31536000, immutable",
+			"Vercel-CDN-Cache-Control": "public, max-age=31536000, immutable",
+		};
+		if (req.headers.get("if-none-match") === etag) {
+			return new NextResponse(null, { status: 304, headers: cacheHeaders });
+		}
+
 		return new NextResponse(new Uint8Array(data), {
 			status: 200,
 			headers: {
 				"Content-Type": row.mime_type || "image/jpeg",
 				"Content-Disposition": `inline; filename="${encodeURIComponent(row.file_name)}"`,
 				"Content-Length": String(data.length),
-				"Cache-Control": "public, max-age=31536000, immutable",
+				...cacheHeaders,
 			},
 		});
 	} catch (error: any) {

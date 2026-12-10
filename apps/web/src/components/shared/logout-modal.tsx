@@ -13,6 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, LogOut } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { clearClientSessionCache } from "@/hooks/use-session";
 
 export interface LogoutModalProps {
 	open: boolean;
@@ -28,7 +29,8 @@ export function LogoutModal({ open, onOpenChange }: LogoutModalProps) {
 		setIsLoading(true);
 
 		try {
-			// 1. Immediately purge all cached TanStack/tRPC queries from memory to prevent data leakage
+			// 1. Immediately purge all cached TanStack/tRPC queries & client session cache
+			clearClientSessionCache();
 			queryClient.clear();
 
 			// 2. Clear browser session and sensitive local storage
@@ -36,6 +38,7 @@ export function LogoutModal({ open, onOpenChange }: LogoutModalProps) {
 				sessionStorage.clear();
 				localStorage.removeItem("active_branch_id");
 				localStorage.removeItem("last_dashboard_route");
+				localStorage.removeItem("evaluna_rq_cache_v1");
 			} catch {}
 
 			// 3. Call server-side logout with a fast abort timeout to ensure instantaneous redirect

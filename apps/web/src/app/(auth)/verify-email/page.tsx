@@ -115,6 +115,26 @@ function VerifyEmailContent() {
 		};
 	}, [token, tokenVerificationSuccess, router]);
 
+	// If user is already verified in their active session, redirect away from verify-email
+	useEffect(() => {
+		if (token || tokenVerificationSuccess) return;
+		let isMounted = true;
+		authClient
+			.getSession()
+			.then((res) => {
+				if (isMounted && res?.data?.user?.emailVerified) {
+					setTokenVerificationSuccess(true);
+					setTimeout(() => {
+						router.push("/customer");
+					}, 1200);
+				}
+			})
+			.catch(() => {});
+		return () => {
+			isMounted = false;
+		};
+	}, [token, tokenVerificationSuccess, router]);
+
 	async function handleResendEmail(e?: React.FormEvent) {
 		if (e) e.preventDefault();
 		if (cooldown > 0 || isResending) return;
@@ -134,6 +154,11 @@ function VerifyEmailContent() {
 			if (res.success) {
 				setResendSuccess(true);
 				setCooldown(60); // 60 seconds cooldown
+			} else if (res.error?.toLowerCase().includes("already verified")) {
+				setTokenVerificationSuccess(true);
+				setTimeout(() => {
+					router.push("/customer");
+				}, 1500);
 			} else {
 				setResendError(res.error || "Failed to send verification email.");
 			}

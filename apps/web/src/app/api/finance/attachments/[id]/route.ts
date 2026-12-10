@@ -34,7 +34,13 @@ export async function GET(
 		return NextResponse.json({ error: "Invalid id" }, { status: 400 });
 
 	const [row] = await db
-		.select()
+		.select({
+			id: attachments.id,
+			branch_id: attachments.branch_id,
+			storage_path: attachments.storage_path,
+			mime_type: attachments.mime_type,
+			file_name: attachments.file_name,
+		})
 		.from(attachments)
 		.where(
 			and(eq(attachments.id, attachmentId), eq(attachments.is_deleted, false)),

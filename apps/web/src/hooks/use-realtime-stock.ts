@@ -3,80 +3,93 @@
 import { useEffect, useRef } from "react";
 import { useTRPC } from "@/lib/trpc/client";
 
+const MIN_VISIBILITY_REFRESH_MS = 45_000; // 45s cooldown between tab-focus refreshes
+const ACTIVE_REFRESH_MS = 60_000; // 60s when tab is visible and user is active
+const MAX_BACKOFF_MS = 240_000; // 4m cap when user is idle on an open tab
+const IDLE_CUTOFF_MS = 5 * 60_000; // Pause completely after 5m of zero user interaction
+
 /**
- * Hook to subscribe the customer dashboard and catalog to real-time stock events
- * via Server-Sent Events (SSE), immediately invalidating queries upon any inventory updates.
+ * Visibility-aware Smart Stock Refresh hook.
+ * Replaces persistent SSE (/api/customer/stock-events) to eliminate idle Vercel serverless CPU,
+ * while keeping stock fresh when the customer actively browses or returns to a background tab.
  */
 export function useRealtimeStock() {
 	const trpc = useTRPC();
 	const utils = trpc.useUtils();
-	const retryTimerRef = useRef<NodeJS.Timeout | null>(null);
-	const retryCountRef = useRef(0);
+	const lastRefreshRef = useRef<number>(Date.now());
+	const lastInteractionRef = useRef<number>(Date.now());
+	const intervalMsRef = useRef<number>(ACTIVE_REFRESH_MS);
 
 	useEffect(() => {
-		if (typeof window === "undefined" || !("EventSource" in window)) return;
-		// Avoid holding serverless functions open on Vercel; tRPC polling handles updates
-		if (
-			process.env.NEXT_PUBLIC_VERCEL_ENV ||
-			window.location.hostname.endsWith(".vercel.app")
-		) {
-			return;
-		}
+		if (typeof window === "undefined" || typeof document === "undefined") return;
 
-		// Disabled persistent SSE (/api/customer/stock-events) to prevent 5+ min idle Vercel serverless compute usage.
-		// Stock loads fresh when pages open / refresh.
-		return;
+		let timerId: ReturnType<typeof setTimeout> | null = null;
+		let isMounted = true;
 
-		function connect() {
-			if (!isMounted) return;
+		const refreshStock = () => {
+			if (!isMounted || document.visibilityState === "hidden") return;
+			const now = Date.now();
+			if (now - lastRefreshRef.current < MIN_VISIBILITY_REFRESH_MS) return;
+			lastRefreshRef.current = now;
+			utils.customer.browseProducts.invalidate();
+			utils.customer.getCart.invalidate();
+		};
 
-			// Limit retries to 3 attempts with exponential backoff; if SSE is unavailable,
-			// TRPC polling (refetchInterval: 5000) seamlessly handles live stock updates without console spam.
-			if (retryCountRef.current >= 3) {
+		const scheduleNext = () => {
+			if (timerId) clearTimeout(timerId);
+			if (!isMounted || document.visibilityState === "hidden") return;
+
+			const idleFor = Date.now() - lastInteractionRef.current;
+			if (idleFor >= IDLE_CUTOFF_MS) {
+				// User is idle (>5m): pause polling completely until next interaction or tab switch
 				return;
 			}
 
-			try {
-				eventSource = new EventSource("/api/customer/stock-events");
+			timerId = setTimeout(() => {
+				refreshStock();
+				// Adaptive exponential backoff if no recent interaction
+				const sinceInteraction = Date.now() - lastInteractionRef.current;
+				intervalMsRef.current =
+					sinceInteraction > 90_000
+						? Math.min(MAX_BACKOFF_MS, intervalMsRef.current * 2)
+						: ACTIVE_REFRESH_MS;
+				scheduleNext();
+			}, intervalMsRef.current);
+		};
 
-				const handleUpdate = () => {
-					utils.customer.browseProducts.invalidate();
-					utils.customer.getCart.invalidate();
-				};
-
-				eventSource.addEventListener("stock_update", handleUpdate);
-				eventSource.onmessage = handleUpdate;
-
-				eventSource.onerror = () => {
-					if (eventSource) {
-						eventSource.close();
-						eventSource = null;
-					}
-					retryCountRef.current += 1;
-					if (isMounted && retryCountRef.current < 3) {
-						const delay = Math.min(12000, 3000 * Math.pow(2, retryCountRef.current - 1));
-						retryTimerRef.current = setTimeout(connect, delay);
-					}
-				};
-
-				eventSource.onopen = () => {
-					retryCountRef.current = 0;
-				};
-			} catch {
-				// Fallback silently to TRPC query polling
+		const onInteraction = () => {
+			const wasIdle = Date.now() - lastInteractionRef.current >= IDLE_CUTOFF_MS;
+			lastInteractionRef.current = Date.now();
+			intervalMsRef.current = ACTIVE_REFRESH_MS;
+			if (wasIdle) {
+				refreshStock();
+				scheduleNext();
 			}
-		}
+		};
 
-		connect();
+		const onVisibilityChange = () => {
+			if (document.visibilityState === "visible") {
+				lastInteractionRef.current = Date.now();
+				intervalMsRef.current = ACTIVE_REFRESH_MS;
+				refreshStock();
+				scheduleNext();
+			} else if (timerId) {
+				clearTimeout(timerId);
+				timerId = null;
+			}
+		};
+
+		document.addEventListener("visibilitychange", onVisibilityChange);
+		window.addEventListener("pointerdown", onInteraction, { passive: true });
+		window.addEventListener("keydown", onInteraction, { passive: true });
+		scheduleNext();
 
 		return () => {
 			isMounted = false;
-			if (retryTimerRef.current) {
-				clearTimeout(retryTimerRef.current);
-			}
-			if (eventSource) {
-				eventSource.close();
-			}
+			if (timerId) clearTimeout(timerId);
+			document.removeEventListener("visibilitychange", onVisibilityChange);
+			window.removeEventListener("pointerdown", onInteraction);
+			window.removeEventListener("keydown", onInteraction);
 		};
 	}, [utils]);
 }

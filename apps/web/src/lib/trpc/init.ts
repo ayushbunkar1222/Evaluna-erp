@@ -85,11 +85,5 @@ export const createTRPCContext = async (opts?: {
 			}
 		: null;
 
-	if (!baseUser) {
-		console.error(
-			"[TRPC] createTRPCContext user is NULL! getAuthUser returned null",
-		);
-	}
-
 	return { user: baseUser as any, db: db as any };
 };

@@ -20,6 +20,7 @@ import {
 	resolveAndLockCostPriceForDate,
 } from "@/lib/daily-pricing";
 import { db } from "@/lib/db";
+import { cachedQuery } from "@/lib/cache/redis-cache";
 import { protectedProcedure, router } from "../init";
 
 const reportInput = z.object({
@@ -468,41 +469,45 @@ export const reportsRouter = router({
 		.input(reportInput)
 		.query(async ({ input, ctx }) => {
 			const bId = input.branch_id ?? ctx.user.branchId;
-			const conditions = [];
-			if (bId) conditions.push(eq(orders.branch_id, bId));
-			if (input.startDate)
-				conditions.push(gte(orders.created_at, new Date(input.startDate)));
-			if (input.endDate)
-				conditions.push(lte(orders.created_at, new Date(input.endDate)));
+			const cacheKey = `reports:sales:${bId ?? "all"}:${input.startDate ?? ""}:${input.endDate ?? ""}`;
+			return cachedQuery(cacheKey, 60, async () => {
+				const conditions = [];
+				if (bId) conditions.push(eq(orders.branch_id, bId));
+				if (input.startDate)
+					conditions.push(gte(orders.created_at, new Date(input.startDate)));
+				if (input.endDate)
+					conditions.push(lte(orders.created_at, new Date(input.endDate)));
 
-			return db.query.orders.findMany({
-				where: and(...conditions),
-				columns: {
-					id: true,
-					total_amount: true,
-					created_at: true,
-					status: true,
-					payment_method_id: true,
-				},
-				with: {
-					orderItems: {
-						columns: {
-							id: true,
-							product_id: true,
-							quantity: true,
-							price: true,
+				return db.query.orders.findMany({
+					where: and(...conditions),
+					columns: {
+						id: true,
+						total_amount: true,
+						created_at: true,
+						status: true,
+						payment_method_id: true,
+					},
+					with: {
+						orderItems: {
+							columns: {
+								id: true,
+								product_id: true,
+								quantity: true,
+								price: true,
+							},
+						},
+						customer: {
+							columns: {
+								id: true,
+								name: true,
+								email: true,
+								phone: true,
+							},
 						},
 					},
-					customer: {
-						columns: {
-							id: true,
-							name: true,
-							email: true,
-							phone: true,
-						},
-					},
-				},
-				orderBy: [desc(orders.created_at)],
+					orderBy: [desc(orders.created_at)],
+					limit: 1000,
+				});
 			});
 		}),
 
@@ -510,25 +515,30 @@ export const reportsRouter = router({
 		.input(reportInput)
 		.query(async ({ input, ctx }) => {
 			const bId = input.branch_id ?? ctx.user.branchId;
-			const conditions = [];
-			if (bId) conditions.push(eq(orders.branch_id, bId));
-			if (input.startDate)
-				conditions.push(gte(orders.created_at, new Date(input.startDate)));
-			if (input.endDate)
-				conditions.push(lte(orders.created_at, new Date(input.endDate)));
+			const cacheKey = `reports:gst:${bId ?? "all"}:${input.startDate ?? ""}:${input.endDate ?? ""}`;
+			return cachedQuery(cacheKey, 60, async () => {
+				const conditions = [];
+				if (bId) conditions.push(eq(orders.branch_id, bId));
+				if (input.startDate)
+					conditions.push(gte(orders.created_at, new Date(input.startDate)));
+				if (input.endDate)
+					conditions.push(lte(orders.created_at, new Date(input.endDate)));
 
-			const data = await db.query.orders.findMany({
-				where: and(...conditions),
-				columns: {
-					id: true,
-					cgst_amount: true,
-					sgst_amount: true,
-					igst_amount: true,
-					total_amount: true,
-					created_at: true,
-				},
+				const data = await db.query.orders.findMany({
+					where: and(...conditions),
+					columns: {
+						id: true,
+						cgst_amount: true,
+						sgst_amount: true,
+						igst_amount: true,
+						total_amount: true,
+						created_at: true,
+					},
+					orderBy: [desc(orders.created_at)],
+					limit: 1000,
+				});
+				return data;
 			});
-			return data;
 		}),
 
 	getProfitReport: protectedProcedure

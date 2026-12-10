@@ -23,13 +23,17 @@ export function clearClientSessionCache() {
 	inFlightSessionRequest = null;
 }
 
+function isSessionCacheValid(): boolean {
+	if (cachedSessionData === undefined) return false;
+	if (Date.now() - cachedSessionTimestamp >= SESSION_CACHE_TTL_MS) return false;
+	const exp = cachedSessionData?.session?.expiresAt;
+	if (exp && new Date(exp).getTime() <= Date.now()) return false;
+	return true;
+}
+
 async function fetchSharedSession(): Promise<CachedSessionData> {
-	const now = Date.now();
-	if (
-		cachedSessionData !== undefined &&
-		now - cachedSessionTimestamp < SESSION_CACHE_TTL_MS
-	) {
-		return cachedSessionData;
+	if (isSessionCacheValid()) {
+		return cachedSessionData as CachedSessionData;
 	}
 
 	if (inFlightSessionRequest) {
@@ -45,6 +49,8 @@ async function fetchSharedSession(): Promise<CachedSessionData> {
 			return data;
 		} catch (err) {
 			console.error("Session fetch failed", err);
+			cachedSessionData = undefined;
+			cachedSessionTimestamp = 0;
 			return null;
 		} finally {
 			inFlightSessionRequest = null;
@@ -56,18 +62,9 @@ async function fetchSharedSession(): Promise<CachedSessionData> {
 
 export function useSession() {
 	const [session, setSession] = useState<CachedSessionData>(() =>
-		cachedSessionData !== undefined &&
-		Date.now() - cachedSessionTimestamp < SESSION_CACHE_TTL_MS
-			? cachedSessionData
-			: null,
+		isSessionCacheValid() ? (cachedSessionData as CachedSessionData) : null,
 	);
-	const [isLoading, setIsLoading] = useState(
-		() =>
-			!(
-				cachedSessionData !== undefined &&
-				Date.now() - cachedSessionTimestamp < SESSION_CACHE_TTL_MS
-			),
-	);
+	const [isLoading, setIsLoading] = useState(() => !isSessionCacheValid());
 
 	useEffect(() => {
 		let active = true;

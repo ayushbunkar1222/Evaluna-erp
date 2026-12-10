@@ -8,6 +8,11 @@ import { and, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import {
+	cachedQuery,
+	clearMemoryCacheByPrefix,
+	invalidateCache,
+} from "@/lib/cache/redis-cache";
+import {
 	dispatchNotification,
 	processNotificationQueue,
 } from "@/lib/notification-service";
@@ -329,44 +334,56 @@ export const notificationsRouter = router({
 	unreadCount: protectedProcedure
 		.input(z.object({ branch_id: z.number().optional() }))
 		.query(async ({ ctx, input }) => {
-			const staffId = await resolveStaffId(db, ctx.user.email);
-			const roleFilter = getRoleNotificationConditions(
-				ctx.user.role,
-				staffId,
-				input.branch_id,
+			return cachedQuery(
+				`notif:unread:${ctx.user.id}:${input.branch_id ?? "all"}`,
+				30,
+				async () => {
+					const staffId =
+						ctx.user.staff?.id ?? (await resolveStaffId(db, ctx.user.email));
+					const roleFilter = getRoleNotificationConditions(
+						ctx.user.role,
+						staffId,
+						input.branch_id,
+					);
+
+					const conditions: any[] = [eq(notifications.is_read, false)];
+					if (roleFilter) conditions.push(roleFilter);
+
+					const [result] = await db
+						.select({ count: count() })
+						.from(notifications)
+						.where(and(...conditions));
+					return { count: result?.count ?? 0 };
+				},
 			);
-
-			const conditions: any[] = [eq(notifications.is_read, false)];
-			if (roleFilter) conditions.push(roleFilter);
-
-			const [result] = await db
-				.select({ count: count() })
-				.from(notifications)
-				.where(and(...conditions));
-			return { count: result?.count ?? 0 };
 		}),
 
 	// ── Mark as Read ────────────────────────────────────────────────────────────
 	markAsRead: protectedProcedure
 		.input(z.object({ id: z.number() }))
 		.mutation(async ({ ctx, input }) => {
-			const staffId = await resolveStaffId(db, ctx.user.email);
+			const staffId =
+				ctx.user.staff?.id ?? (await resolveStaffId(db, ctx.user.email));
 			const roleFilter = getRoleNotificationConditions(ctx.user.role, staffId);
 
 			const conditions: any[] = [eq(notifications.id, input.id)];
 			if (roleFilter) conditions.push(roleFilter);
 
-			return await db
+			const updated = await db
 				.update(notifications)
 				.set({ is_read: true, read_by: ctx.user.id, read_at: new Date() })
 				.where(and(...conditions))
 				.returning();
+			clearMemoryCacheByPrefix(`notif:unread:${ctx.user.id}:`);
+			await invalidateCache(`notif:unread:${ctx.user.id}:all`);
+			return updated;
 		}),
 
 	markAllAsRead: protectedProcedure
 		.input(z.object({ branch_id: z.number().optional() }))
 		.mutation(async ({ ctx, input }) => {
-			const staffId = await resolveStaffId(db, ctx.user.email);
+			const staffId =
+				ctx.user.staff?.id ?? (await resolveStaffId(db, ctx.user.email));
 			const roleFilter = getRoleNotificationConditions(
 				ctx.user.role,
 				staffId,

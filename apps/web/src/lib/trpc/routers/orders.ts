@@ -574,28 +574,21 @@ export const ordersRouter = router({
 				timeZone: "Asia/Kolkata",
 			});
 
-			// Fetch individual staff monthly sales target if available
+			// Fetch individual staff monthly sales target in parallel with sales queries
 			let dailyGoal = 50000;
-			try {
-				if (ctx.user?.email) {
-					const [staffRecord] = await db
+			const staffTargetPromise = ctx.user?.email
+				? db
 						.select({ monthly_sales_target: staff.monthly_sales_target })
 						.from(staff)
 						.where(eq(staff.email, ctx.user.email))
-						.limit(1);
+						.limit(1)
+						.catch((err) => {
+							console.error("Failed to fetch staff sales target:", err);
+							return [];
+						})
+				: Promise.resolve([]);
 
-					if (staffRecord?.monthly_sales_target) {
-						const monthlyTarget = Number(staffRecord.monthly_sales_target);
-						if (monthlyTarget > 0) {
-							dailyGoal = Math.round(monthlyTarget / 30);
-						}
-					}
-				}
-			} catch (err) {
-				console.error("Failed to fetch staff sales target:", err);
-			}
-
-			const [[salesAgg], recentOrdersList] = await Promise.all([
+			const [[salesAgg], recentOrdersList, staffRows] = await Promise.all([
 				db
 					.select({
 						todayTotal: sql<string>`coalesce(sum(${orders.total_amount}), 0)`,
@@ -626,7 +619,16 @@ export const ordersRouter = router({
 						},
 					},
 				}),
+				staffTargetPromise,
 			]);
+
+			const staffRecord = staffRows[0];
+			if (staffRecord?.monthly_sales_target) {
+				const monthlyTarget = Number(staffRecord.monthly_sales_target);
+				if (monthlyTarget > 0) {
+					dailyGoal = Math.round(monthlyTarget / 30);
+				}
+			}
 
 			const todaySales = Number(salesAgg?.todayTotal) || 0;
 			const progress = Math.min(

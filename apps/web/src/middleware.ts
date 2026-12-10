@@ -146,7 +146,7 @@ export default async function middleware(request: NextRequest) {
 			if (middlewareL1Cache.size > 500) middlewareL1Cache.clear();
 			middlewareL1Cache.set(mwCacheKey, {
 				value: redisCached,
-				cachedUntil: nowMs + 60_000,
+				cachedUntil: nowMs + 300_000,
 			});
 		}
 	}
@@ -272,7 +272,7 @@ export default async function middleware(request: NextRequest) {
 		if (middlewareL1Cache.size > 500) middlewareL1Cache.clear();
 		middlewareL1Cache.set(mwCacheKey, {
 			value: cachedPayload,
-			cachedUntil: Date.now() + 60_000,
+			cachedUntil: Date.now() + 300_000,
 		});
 		redisSetJson(mwCacheKey, cachedPayload, 300);
 	}
@@ -529,7 +529,15 @@ export const config = {
 		 * - _next/static, _next/image, favicon.ico, manifest.json, sw.js, offline.html, robots.txt, sitemap.xml
 		 * - public/, api/trpc, api/auth, api/og, api/products/images, api/customer/stock-events
 		 * - Static asset extensions (.jpg, .png, .svg, .webp, .ico, .woff2, etc.)
+		 * - Next.js background prefetch requests (missing next-router-prefetch & purpose=prefetch)
 		 */
-		"/((?!$|_next/static|_next/image|favicon\\.ico|manifest\\.json|sw\\.js|offline\\.html|robots\\.txt|sitemap\\.xml|public/|api/trpc|api/auth|api/og|api/products/images|api/customer/stock-events|products(?:/|$)|cart(?:/|$)|about(?:/|$)|features(?:/|$)|solutions(?:/|$)|pricing(?:/|$)|careers(?:/|$)|blog(?:/|$)|resources(?:/|$)|contact(?:/|$)|privacy(?:/|$)|terms(?:/|$)|status(?:/|$)|docs(?:/|$)|demo(?:/|$)|.*\\.(?:jpg|jpeg|png|gif|svg|webp|ico|ttf|woff|woff2|json|txt|xml|mp3|mp4)$).*)",
+		{
+			source:
+				"/((?!$|_next/static|_next/image|favicon\\.ico|manifest\\.json|sw\\.js|offline\\.html|robots\\.txt|sitemap\\.xml|public/|api/trpc|api/auth|api/og|api/products/images|api/customer/stock-events|products(?:/|$)|cart(?:/|$)|about(?:/|$)|features(?:/|$)|solutions(?:/|$)|pricing(?:/|$)|careers(?:/|$)|blog(?:/|$)|resources(?:/|$)|contact(?:/|$)|privacy(?:/|$)|terms(?:/|$)|status(?:/|$)|docs(?:/|$)|demo(?:/|$)|.*\\.(?:jpg|jpeg|png|gif|svg|webp|ico|ttf|woff|woff2|json|txt|xml|mp3|mp4)$).*)",
+			missing: [
+				{ type: "header", key: "next-router-prefetch" },
+				{ type: "header", key: "purpose", value: "prefetch" },
+			],
+		},
 	],
 };

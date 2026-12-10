@@ -15,27 +15,26 @@ import { trpc } from "@/lib/trpc/client";
 
 const RQ_PERSIST_KEY = "evaluna_rq_cache_v1";
 const RQ_PERSIST_MAX_AGE_MS = 15 * 60 * 1000; // 15 minutes
-const PERSISTABLE_QUERY_ROOTS = new Set([
-	"categories",
-	"branches",
-	"delivery",
-	"customer",
-	"customers",
-	"warehouses",
-	"suppliers",
-	"vehicles",
-	"staff",
-	"discounts",
+// Strictly persist ONLY non-sensitive public/reference catalog queries (never PII, orders, carts, staff, or customers)
+const PERSISTABLE_QUERY_PATHS = new Set([
+	"categories.list",
+	"branches.list",
+	"delivery.listRoutes",
+	"customer.browseProducts",
+	"discounts.listDailyOffers",
+	"slabPricing.getByProductId",
+	"barcodes.listByProduct",
 ]);
 
 function isPersistableQueryKey(queryKey: readonly unknown[]): boolean {
 	if (!Array.isArray(queryKey) || queryKey.length === 0) return false;
 	const first = queryKey[0];
-	if (Array.isArray(first) && typeof first[0] === "string") {
-		return PERSISTABLE_QUERY_ROOTS.has(first[0]);
+	if (Array.isArray(first)) {
+		const joined = first.filter((x) => typeof x === "string").join(".");
+		return PERSISTABLE_QUERY_PATHS.has(joined);
 	}
 	if (typeof first === "string") {
-		return PERSISTABLE_QUERY_ROOTS.has(first.split(".")[0] || "");
+		return PERSISTABLE_QUERY_PATHS.has(first);
 	}
 	return false;
 }
@@ -130,6 +129,8 @@ export default function TRPCProvider({
 				httpBatchLink({
 					url: `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/api/trpc`,
 					transformer: superjson,
+					maxURLLength: 2048,
+					maxItems: 10,
 					fetch(url, options) {
 						return fetch(url, {
 							...options,

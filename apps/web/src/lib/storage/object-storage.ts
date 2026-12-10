@@ -186,6 +186,7 @@ async function uploadToCloudinary(
 	const res = await fetch(endpoint, {
 		method: "POST",
 		body: formData,
+		signal: AbortSignal.timeout(15_000),
 	});
 
 	if (!res.ok) {
@@ -318,6 +319,7 @@ async function uploadToS3(
 		method: "PUT",
 		headers,
 		body: new Uint8Array(buffer),
+		signal: AbortSignal.timeout(15_000),
 	});
 
 	if (!res.ok) {
