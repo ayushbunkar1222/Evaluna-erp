@@ -11,7 +11,9 @@ import {
 import { Input } from "@evaluna/ui/components/input";
 import { Label } from "@evaluna/ui/components/label";
 import {
+	CheckCircle2Icon,
 	DatabaseIcon,
+	Loader2Icon,
 	SaveIcon,
 	ServerIcon,
 	ShieldCheckIcon,
@@ -20,10 +22,36 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { AdminPageHeader } from "@/components/admin/list-shell";
 import { PageTransition } from "@/lib/animations";
+import { useTRPC } from "@/lib/trpc/client";
 
 export default function SuperAdminSettingsPage() {
+	const trpc = useTRPC();
+	const utils = trpc.useUtils();
 	const [backupPrefix, setBackupPrefix] = useState("daily_backup_");
 	const [autoBackups, setAutoBackups] = useState(true);
+	const [cutoffDate, setCutoffDate] = useState("2026-12-12");
+	const [pipelineSummary, setPipelineSummary] = useState<{
+		pickListsCompleted: number;
+		packListsCompleted: number;
+		packagesLoaded: number;
+		tripStopsDelivered: number;
+		tripsCompleted: number;
+		ordersDelivered: number;
+	} | null>(null);
+
+	const completePipelineMutation =
+		trpc.superadmin.completePipelineOrdersBeforeDate.useMutation({
+			onSuccess: async (res) => {
+				setPipelineSummary(res);
+				await utils.invalidate();
+				toast.success(
+					`Pipeline completed: ${res.ordersDelivered} orders, ${res.pickListsCompleted} pick lists, ${res.tripsCompleted} trips!`,
+				);
+			},
+			onError: (err) => {
+				toast.error(err.message || "Failed to complete pipeline orders.");
+			},
+		});
 
 	const triggerBackup = () => {
 		toast.promise(new Promise((resolve) => setTimeout(resolve, 2000)), {
@@ -145,6 +173,100 @@ export default function SuperAdminSettingsPage() {
 					</Card>
 				</form>
 			</div>
+
+			{/* Bulk Pipeline Completion Card */}
+			<Card className="border-border/50 bg-card/50 shadow-sm">
+				<CardHeader>
+					<CardTitle className="flex items-center text-lg">
+						<ShieldCheckIcon className="mr-2 h-5 w-5 text-emerald-500" />
+						Complete All Pipeline Orders Before Date
+					</CardTitle>
+					<CardDescription>
+						Marks all non-cancelled, non-suspended orders created strictly before
+						the selected date as delivered across Picker, Packer, Loader,
+						Manager Dispatch, and Driver dashboards.
+					</CardDescription>
+				</CardHeader>
+				<CardContent className="space-y-4">
+					<div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+						<div className="space-y-1 sm:w-64">
+							<Label htmlFor="cutoffDate">Complete Orders Before Date</Label>
+							<Input
+								id="cutoffDate"
+								type="date"
+								value={cutoffDate}
+								onChange={(e) => setCutoffDate(e.target.value)}
+							/>
+						</div>
+						<Button
+							type="button"
+							disabled={completePipelineMutation.isPending || !cutoffDate}
+							onClick={() => {
+								if (
+									window.confirm(
+										`Are you sure you want to mark ALL open pipeline orders created before ${cutoffDate} as completed & delivered?`,
+									)
+								) {
+									completePipelineMutation.mutate({ beforeDate: cutoffDate });
+								}
+							}}
+						>
+							{completePipelineMutation.isPending ? (
+								<>
+									<Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
+									Completing Pipeline...
+								</>
+							) : (
+								<>
+									<CheckCircle2Icon className="mr-2 h-4 w-4" />
+									Complete Pipeline Orders Before Date
+								</>
+							)}
+						</Button>
+					</div>
+
+					{pipelineSummary && (
+						<div className="grid grid-cols-2 gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs sm:grid-cols-3 md:grid-cols-6">
+							<div>
+								<div className="text-muted-foreground">Orders Delivered</div>
+								<div className="font-semibold text-base">
+									{pipelineSummary.ordersDelivered}
+								</div>
+							</div>
+							<div>
+								<div className="text-muted-foreground">Pick Lists</div>
+								<div className="font-semibold text-base">
+									{pipelineSummary.pickListsCompleted}
+								</div>
+							</div>
+							<div>
+								<div className="text-muted-foreground">Pack Lists</div>
+								<div className="font-semibold text-base">
+									{pipelineSummary.packListsCompleted}
+								</div>
+							</div>
+							<div>
+								<div className="text-muted-foreground">Packages Loaded</div>
+								<div className="font-semibold text-base">
+									{pipelineSummary.packagesLoaded}
+								</div>
+							</div>
+							<div>
+								<div className="text-muted-foreground">Trips Completed</div>
+								<div className="font-semibold text-base">
+									{pipelineSummary.tripsCompleted}
+								</div>
+							</div>
+							<div>
+								<div className="text-muted-foreground">Trip Stops</div>
+								<div className="font-semibold text-base">
+									{pipelineSummary.tripStopsDelivered}
+								</div>
+							</div>
+						</div>
+					)}
+				</CardContent>
+			</Card>
 		</PageTransition>
 	);
 }

@@ -7,8 +7,9 @@ import {
 	suppliers,
 	user,
 } from "@evaluna/db/schema";
-import { count, desc, eq, sum } from "drizzle-orm";
+import { count, desc, eq, sql, sum } from "drizzle-orm";
 import { z } from "zod";
+import { invalidateCache } from "@/lib/cache/redis-cache";
 import { db } from "@/lib/db";
 import { router, superadminProcedure } from "../init";
 
@@ -119,4 +120,104 @@ export const superadminRouter = router({
 			uptime: "0%",
 		};
 	}),
+
+	completePipelineOrdersBeforeDate: superadminProcedure
+		.input(
+			z.object({
+				beforeDate: z
+					.string()
+					.regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD date format"),
+			}),
+		)
+		.mutation(async ({ input }) => {
+			const cutoff = new Date(`${input.beforeDate}T00:00:00.000Z`);
+			const now = new Date();
+
+			const summary = await db.transaction(async (tx) => {
+				const updatedPickLists = await tx.execute<{ id: number }>(sql`
+					UPDATE pick_lists pl
+					SET status = 'completed',
+						completed_at = COALESCE(pl.completed_at, ${now})
+					FROM orders o
+					WHERE pl.order_id = o.id
+						AND o.created_at < ${cutoff}
+						AND o.status NOT IN ('cancelled', 'suspended')
+						AND pl.status NOT IN ('completed', 'cancelled')
+					RETURNING pl.id
+				`);
+
+				const updatedPackLists = await tx.execute<{ id: number }>(sql`
+					UPDATE pack_lists pk
+					SET status = 'completed'
+					FROM pick_lists pl
+					JOIN orders o ON pl.order_id = o.id
+					WHERE pk.pick_list_id = pl.id
+						AND o.created_at < ${cutoff}
+						AND o.status NOT IN ('cancelled', 'suspended')
+						AND pk.status != 'completed'
+					RETURNING pk.id
+				`);
+
+				const updatedPackages = await tx.execute<{ id: number }>(sql`
+					UPDATE packages pkg
+					SET status = 'loaded'
+					FROM orders o
+					WHERE pkg.order_id = o.id
+						AND o.created_at < ${cutoff}
+						AND o.status NOT IN ('cancelled', 'suspended')
+						AND pkg.status != 'loaded'
+					RETURNING pkg.id
+				`);
+
+				const updatedStops = await tx.execute<{ id: number }>(sql`
+					UPDATE trip_stops ts
+					SET status = 'delivered',
+						arrival_time = COALESCE(ts.arrival_time, ${now}),
+						departure_time = COALESCE(ts.departure_time, ${now})
+					FROM delivery_trips dt
+					WHERE ts.trip_id = dt.id
+						AND dt.created_at < ${cutoff}
+						AND ts.status NOT IN ('delivered', 'skipped', 'failed')
+					RETURNING ts.id
+				`);
+
+				const updatedTrips = await tx.execute<{ id: number }>(sql`
+					UPDATE delivery_trips
+					SET status = 'completed',
+						updated_at = ${now}
+					WHERE created_at < ${cutoff}
+						AND status NOT IN ('completed', 'cancelled')
+					RETURNING id
+				`);
+
+				const updatedOrders = await tx.execute<{ id: number }>(sql`
+					UPDATE orders
+					SET status = 'delivered',
+						driver_collected_at = COALESCE(driver_collected_at, ${now}),
+						finance_status = CASE
+							WHEN finance_status = 'pending_collection' OR finance_status IS NULL THEN 'driver_collected'
+							ELSE finance_status
+						END
+					WHERE created_at < ${cutoff}
+						AND status NOT IN ('cancelled', 'suspended')
+					RETURNING id
+				`);
+
+				return {
+					pickListsCompleted: updatedPickLists.length,
+					packListsCompleted: updatedPackLists.length,
+					packagesLoaded: updatedPackages.length,
+					tripStopsDelivered: updatedStops.length,
+					tripsCompleted: updatedTrips.length,
+					ordersDelivered: updatedOrders.length,
+				};
+			});
+
+			await invalidateCache(
+				"admin:dashboard_stats:all",
+				"admin:dashboard_stats:1",
+			);
+
+			return summary;
+		}),
 });
