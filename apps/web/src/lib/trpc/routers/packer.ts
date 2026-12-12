@@ -407,6 +407,7 @@ export const packerRouter = router({
 					inArray(packages.status, [
 						"packed",
 						"ready_for_dispatch",
+						"loaded",
 						"dispatched",
 						"completed",
 					]),
@@ -423,6 +424,7 @@ export const packerRouter = router({
 			const pickListRows = await ctx.db
 				.select({ id: pickLists.id, order_id: pickLists.order_id })
 				.from(pickLists)
+				.leftJoin(orders, eq(pickLists.order_id, orders.id))
 				.where(
 			and(
 				eq(pickLists.status, "completed"),
