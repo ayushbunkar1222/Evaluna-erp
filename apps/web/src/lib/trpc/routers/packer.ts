@@ -47,6 +47,7 @@ async function getPendingToPackLogic(ctx: any) {
 			inArray(packages.status, [
 				"packed",
 				"ready_for_dispatch",
+				"loaded",
 				"dispatched",
 				"completed",
 			]),
@@ -77,7 +78,23 @@ async function getPendingToPackLogic(ctx: any) {
 		.from(pickLists)
 		.leftJoin(orders, eq(pickLists.order_id, orders.id))
 		.leftJoin(customers, eq(orders.customer_id, customers.id))
-		.where(eq(pickLists.status, "completed"))
+		.where(
+			and(
+				eq(pickLists.status, "completed"),
+				or(
+					isNull(orders.status),
+					notInArray(orders.status, [
+						"packed",
+						"ready_for_loading",
+						"loaded",
+						"out_for_delivery",
+						"delivered",
+						"completed",
+						"cancelled",
+					]),
+				),
+			),
+		)
 		.orderBy(desc(pickLists.created_at))
 		.limit(100);
 
@@ -406,7 +423,23 @@ export const packerRouter = router({
 			const pickListRows = await ctx.db
 				.select({ id: pickLists.id, order_id: pickLists.order_id })
 				.from(pickLists)
-				.where(eq(pickLists.status, "completed"));
+				.where(
+			and(
+				eq(pickLists.status, "completed"),
+				or(
+					isNull(orders.status),
+					notInArray(orders.status, [
+						"packed",
+						"ready_for_loading",
+						"loaded",
+						"out_for_delivery",
+						"delivered",
+						"completed",
+						"cancelled",
+					]),
+				),
+			),
+		);
 
 			const pendingPickListCount = pickListRows.filter(
 				(p) =>
