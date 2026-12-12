@@ -130,86 +130,91 @@ export const superadminRouter = router({
 			}),
 		)
 		.mutation(async ({ input }) => {
-			const cutoff = new Date(`${input.beforeDate}T00:00:00.000Z`);
-			const now = new Date();
+			// Interpret cutoff date in IST (+05:30) as ISO string so PostgreSQL casts cleanly
+			const cutoffIso = `${input.beforeDate}T00:00:00+05:30`;
+			const rowCount = (res: unknown): number => {
+				if (Array.isArray(res)) return res.length;
+				const r = res as { rowCount?: number; rows?: unknown[] } | null;
+				return Number(r?.rowCount ?? r?.rows?.length ?? 0);
+			};
 
 			const summary = await db.transaction(async (tx) => {
-				const updatedPickLists = await tx.execute<{ id: number }>(sql`
+				const updatedPickLists = await tx.execute(sql`
 					UPDATE pick_lists pl
 					SET status = 'completed',
-						completed_at = COALESCE(pl.completed_at, ${now})
+						completed_at = COALESCE(pl.completed_at, NOW())
 					FROM orders o
 					WHERE pl.order_id = o.id
-						AND o.created_at < ${cutoff}
+						AND o.created_at < ${cutoffIso}::timestamptz
 						AND o.status NOT IN ('cancelled', 'suspended')
 						AND pl.status NOT IN ('completed', 'cancelled')
 					RETURNING pl.id
 				`);
 
-				const updatedPackLists = await tx.execute<{ id: number }>(sql`
+				const updatedPackLists = await tx.execute(sql`
 					UPDATE pack_lists pk
 					SET status = 'completed'
 					FROM pick_lists pl
 					JOIN orders o ON pl.order_id = o.id
 					WHERE pk.pick_list_id = pl.id
-						AND o.created_at < ${cutoff}
+						AND o.created_at < ${cutoffIso}::timestamptz
 						AND o.status NOT IN ('cancelled', 'suspended')
 						AND pk.status != 'completed'
 					RETURNING pk.id
 				`);
 
-				const updatedPackages = await tx.execute<{ id: number }>(sql`
+				const updatedPackages = await tx.execute(sql`
 					UPDATE packages pkg
 					SET status = 'loaded'
 					FROM orders o
 					WHERE pkg.order_id = o.id
-						AND o.created_at < ${cutoff}
+						AND o.created_at < ${cutoffIso}::timestamptz
 						AND o.status NOT IN ('cancelled', 'suspended')
 						AND pkg.status != 'loaded'
 					RETURNING pkg.id
 				`);
 
-				const updatedStops = await tx.execute<{ id: number }>(sql`
+				const updatedStops = await tx.execute(sql`
 					UPDATE trip_stops ts
 					SET status = 'delivered',
-						arrival_time = COALESCE(ts.arrival_time, ${now}),
-						departure_time = COALESCE(ts.departure_time, ${now})
+						arrival_time = COALESCE(ts.arrival_time, NOW()),
+						departure_time = COALESCE(ts.departure_time, NOW())
 					FROM delivery_trips dt
 					WHERE ts.trip_id = dt.id
-						AND dt.created_at < ${cutoff}
+						AND dt.created_at < ${cutoffIso}::timestamptz
 						AND ts.status NOT IN ('delivered', 'skipped', 'failed')
 					RETURNING ts.id
 				`);
 
-				const updatedTrips = await tx.execute<{ id: number }>(sql`
+				const updatedTrips = await tx.execute(sql`
 					UPDATE delivery_trips
 					SET status = 'completed',
-						updated_at = ${now}
-					WHERE created_at < ${cutoff}
+						updated_at = NOW()
+					WHERE created_at < ${cutoffIso}::timestamptz
 						AND status NOT IN ('completed', 'cancelled')
 					RETURNING id
 				`);
 
-				const updatedOrders = await tx.execute<{ id: number }>(sql`
+				const updatedOrders = await tx.execute(sql`
 					UPDATE orders
 					SET status = 'delivered',
-						driver_collected_at = COALESCE(driver_collected_at, ${now}),
+						driver_collected_at = COALESCE(driver_collected_at, NOW()),
 						finance_status = CASE
 							WHEN finance_status = 'pending_collection' OR finance_status IS NULL THEN 'driver_collected'
 							ELSE finance_status
 						END
-					WHERE created_at < ${cutoff}
+					WHERE created_at < ${cutoffIso}::timestamptz
 						AND status NOT IN ('cancelled', 'suspended')
 					RETURNING id
 				`);
 
 				return {
-					pickListsCompleted: updatedPickLists.length,
-					packListsCompleted: updatedPackLists.length,
-					packagesLoaded: updatedPackages.length,
-					tripStopsDelivered: updatedStops.length,
-					tripsCompleted: updatedTrips.length,
-					ordersDelivered: updatedOrders.length,
+					pickListsCompleted: rowCount(updatedPickLists),
+					packListsCompleted: rowCount(updatedPackLists),
+					packagesLoaded: rowCount(updatedPackages),
+					tripStopsDelivered: rowCount(updatedStops),
+					tripsCompleted: rowCount(updatedTrips),
+					ordersDelivered: rowCount(updatedOrders),
 				};
 			});
 
