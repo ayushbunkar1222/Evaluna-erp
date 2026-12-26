@@ -31,6 +31,7 @@ import {
 	sql,
 } from "drizzle-orm";
 import { z } from "zod";
+import { cachedQuery } from "@/lib/cache/redis-cache";
 import { dispatchNotification } from "@/lib/notification-service";
 import { isDateInISTRange, parseDateFilterRange } from "@/lib/utils";
 import { roleProcedure, router } from "../init";
@@ -397,7 +398,8 @@ async function getPendingToPackLogic(ctx: any) {
 export const packerRouter = router({
 	getDashboardStats: roleProcedure(["admin", "manager", "packer"]).query(
 		async ({ ctx }) => {
-			const packedPackages = await ctx.db
+			return cachedQuery("packer:dashboard_stats", 30, async () => {
+				const packedPackages = await ctx.db
 				.select({
 					order_id: packages.order_id,
 					pick_list_id: packages.pick_list_id,
@@ -464,6 +466,7 @@ export const packerRouter = router({
 				packedToday,
 				packingEfficiency: 95.5,
 			};
+			});
 		},
 	),
 

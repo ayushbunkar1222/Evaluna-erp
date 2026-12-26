@@ -27,6 +27,7 @@ import {
 	sql,
 } from "drizzle-orm";
 import { z } from "zod";
+import { cachedQuery } from "@/lib/cache/redis-cache";
 import { db } from "@/lib/db";
 import { notifyPickComplete } from "@/lib/notification-service";
 import { ensurePickingExceptionsTable } from "@/lib/product-schema-ensure";
@@ -39,6 +40,7 @@ export const pickerRouter = router({
 		.input(z.object({ branch_id: z.number().optional() }))
 		.query(async ({ ctx }) => {
 			const db = ctx.db;
+			return cachedQuery("picker:dashboard_stats", 30, async () => {
 			const todayStart = new Date();
 			todayStart.setHours(0, 0, 0, 0);
 
@@ -179,6 +181,7 @@ export const pickerRouter = router({
 					recentTasks: [],
 				};
 			}
+			});
 		}),
 
 	getPickLists: roleProcedure(["admin", "manager", "auditor", "picker"])

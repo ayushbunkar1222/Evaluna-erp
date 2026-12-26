@@ -92,7 +92,6 @@ export default function OrdersPage() {
 		},
 		{
 			staleTime: 30 * 1000,
-			refetchOnMount: true,
 			placeholderData: (previousData) => previousData,
 		},
 	);

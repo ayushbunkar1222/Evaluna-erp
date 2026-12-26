@@ -50,7 +50,6 @@ export default function SalesDashboard() {
 	const [offersModalOpen, setOffersModalOpen] = useState(false);
 	const { data: summary } = trpc.orders.getDashboardSummary.useQuery(undefined, {
 		staleTime: 30 * 1000,
-		refetchOnMount: true,
 	});
 	const { data: dailyOffersData } = trpc.discounts.listDailyOffers.useQuery(
 		{ status: "active" },

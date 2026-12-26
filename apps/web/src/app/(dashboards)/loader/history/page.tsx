@@ -53,7 +53,7 @@ export default function LoadingHistoryPage() {
 			endDate: endDate || undefined,
 		},
 		{
-			staleTime: 0,
+			staleTime: 120 * 1000,
 			refetchOnWindowFocus: false,
 		},
 	);
